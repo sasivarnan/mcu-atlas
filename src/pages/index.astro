@@ -38,16 +38,21 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
           <a class="nav-tab" data-nav="watchlist" href="#watchlist">Watchlist</a>
           <a class="nav-tab" href="/graph/">Graph</a>
         </nav>
-        <form id="search-form" role="search" class="order-4 flex w-full items-center gap-2 rounded-md border border-stone-300 bg-white px-3 focus-within:border-amber-700 lg:order-0 lg:ml-auto lg:w-auto lg:min-w-56 lg:max-w-80 lg:flex-1">
-          <Icon name="search" class="size-4 shrink-0 text-stone-600" />
-          <input id="search" type="search" class="h-10 min-w-0 flex-1 bg-transparent text-sm text-stone-950 placeholder:text-stone-500 focus:outline-none" placeholder="Search the atlas" aria-label="Search events, characters, and titles" autocomplete="off" />
-          <kbd class="hidden rounded border border-stone-200 px-1.5 text-[0.6875rem] text-stone-500 sm:inline">/</kbd>
-        </form>
+        <div class="order-4 flex min-w-0 w-full gap-2 lg:order-0 lg:ml-auto lg:w-auto lg:max-w-92 lg:flex-1">
+          <form id="search-form" role="search" class="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-stone-300 bg-white px-3 focus-within:border-amber-700">
+            <Icon name="search" class="size-4 shrink-0 text-stone-600" />
+            <input id="search" type="search" class="h-10 min-w-0 flex-1 bg-transparent text-sm text-stone-950 placeholder:text-stone-500 focus:outline-none" placeholder="Search the atlas" aria-label="Search events, characters, and titles" autocomplete="off" />
+            <kbd class="hidden rounded border border-stone-200 px-1.5 text-[0.6875rem] text-stone-500 sm:inline lg:hidden xl:inline">/</kbd>
+          </form>
+          <button id="open-quick-tour" type="button" aria-haspopup="dialog" aria-expanded="false"
+            class="min-h-11 shrink-0 rounded-md px-2 text-sm font-semibold text-stone-700 hover:bg-stone-100 hover:text-stone-950">Quick tour</button>
+        </div>
         <SpoilerToggle />
       </div>
     </header>
 
     <main id="atlas" class="mx-auto max-w-300 px-4 pt-5 pb-12 sm:px-7 sm:pt-9 xl:px-10">
+      <p id="quick-tour-status" role="status" class="mb-3 text-sm text-red-800" hidden></p>
       <p id="watch-feedback" role="status" class="mb-3 text-sm text-red-800" hidden></p>
       <section id="timeline" data-panel="timeline" aria-labelledby="timeline-title" class="scroll-mt-5">
         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-3">

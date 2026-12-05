@@ -22,6 +22,7 @@ const episodes = new Map(catalog.episodes.map(episode => [episode.id, episode]))
 const watchableIds = [...titles.keys()].filter(id => !episodesByTitle.has(id)).concat([...episodes.keys()]);
 const arcs = new Map(catalog.arcs.map(arc => [arc.id, arc]));
 const search = get<HTMLInputElement>('search');
+const quickTourButton = get<HTMLButtonElement>('open-quick-tour');
 const timelineOrder = get<HTMLSelectElement>('timeline-order');
 const catalogScrollRegions = all('[data-catalog-scroll]');
 const storyDetails = bindDetailDialog('atlas-details');
@@ -570,8 +571,25 @@ get<HTMLFormElement>('search-form').addEventListener('submit', event => {
   runSearch();
 });
 search.addEventListener('input', runSearch);
+quickTourButton.addEventListener('click', async () => {
+  if (quickTourButton.ariaBusy === 'true' || quickTourButton.ariaExpanded === 'true') return;
+  const status = get('quick-tour-status');
+  status.hidden = true;
+  quickTourButton.ariaBusy = 'true';
+  try {
+    const { startQuickTour } = await import('./quick-tour');
+    if (!storyDetails.dialog.open) startQuickTour(quickTourButton);
+  } catch (error) {
+    quickTourButton.ariaExpanded = 'false';
+    status.hidden = false;
+    status.textContent = 'The tour couldn’t load. Try again.';
+    console.error(error);
+  } finally {
+    quickTourButton.removeAttribute('aria-busy');
+  }
+});
 document.addEventListener('keydown', event => {
-  if (storyDetails.dialog.open) return;
+  if (storyDetails.dialog.open || quickTourButton.ariaExpanded === 'true') return;
   if (event.key === '/' && !event.ctrlKey && !event.metaKey && !(event.target instanceof HTMLInputElement)) {
     event.preventDefault();
     search.focus();

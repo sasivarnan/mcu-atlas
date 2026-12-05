@@ -17,6 +17,8 @@ For the production build, run `npm run build` and `npm run preview`. Deploy `dis
 
 ## Try it
 
+Use **Quick tour** next to homepage search for a short walkthrough of the atlas.
+
 1. Open **Find a path**. Run **First Steps → Doomsday**. The route crosses two events. The middle edge cites the studio announcement.
 2. Try **Endgame → Loki** with the spoiler shield enabled. With a fresh watch history, the catch-up plan lists **Avengers: Endgame** and **Loki · Season 1, Episode 1**. Mark those steps watched to reveal the sourced path, or use **Try a sample watch history** to preview it without changing your watchlist.
 3. Open **Watchlist**, expand a supported season, and mark individual episodes or the season. In **Timeline**, open **View watch order**, select the Loki arc, and mark **The Avengers** watched. The recommendation advances to **Avengers: Endgame**. Reload to check persistence and use the info icon to see the recommendation rationale.
@@ -52,4 +54,4 @@ The October 2026 MCU timeline is the release inventory. The atlas also tracks la
 
 Add chapters in `src/data/catalog/arcs/` and include new arcs in `src/data/catalog.ts`. Keep title and episode IDs stable, choose the continuity explicitly in the story era, and cite the studio, publisher, or episode guide. Use `milestones.ts` for spoiler-gated events and `connections.ts` for sourced links between them. Update the release inventory when coverage changes, increment the catalog version, regenerate the fixture, and update the changelog. The browser applies the migration on the next visit.
 
-MCU atlas uses Astro, TypeScript, Tailwind CSS v4, D3 Force, D3 Selection, D3 Transition, Cytoscape.js, Relate WASM and the Relate Node client. Codex assisted with implementation and verification, and OpenAI ImageGen generated the design studies and original archive illustration.
+MCU atlas uses Astro, TypeScript, Tailwind CSS v4, D3 Force, D3 Selection, D3 Transition, Cytoscape.js, Driver.js, Relate WASM and the Relate Node client. Codex assisted with implementation and verification, and OpenAI ImageGen generated the design studies and original archive illustration.
