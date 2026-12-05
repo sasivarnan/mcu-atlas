@@ -8,7 +8,7 @@ import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
 import { catalogNodes, edgeKey, kinds, nodeKey, projectCatalog } from '../data/graph';
 import { arrangeGraph } from '../data/graph-layout';
-import { graphMarkers, isGraphLandmark, isGraphReferenceEdge } from '../data/graph-visuals';
+import { graphMarkers, isGraphLandmark, isGraphReferenceEdge, markerPaint } from '../data/graph-visuals';
 import '../styles/global.css';
 
 const { records, edges } = projectCatalog(catalog);
@@ -77,7 +77,9 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
         <div class="graph-workspace relative isolate overflow-hidden bg-(--graph-surface)" id="graph-viewport">
           <svg id="graph-preview" class="absolute inset-0 size-full" viewBox={viewBox} role="img" aria-label="Atlas network showing all catalog nodes and connections">
             <defs>
-              {Object.entries(graphMarkers).map(([kind, marker]) => <symbol id={`graph-marker-${kind}`} viewBox="0 0 10 10"><path d={marker.path} /></symbol>)}
+              {Object.entries(graphMarkers).map(([kind, marker]) => (
+                <symbol id={`graph-marker-${kind}`} viewBox="0 0 10 10" preserveAspectRatio="none"><path d={marker.path} /></symbol>
+              ))}
             </defs>
             {edges.map(edge => {
               const start = positions[nodeKey(edge.fromKind, edge.fromId)];
@@ -88,10 +90,10 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
             {nodes.map(node => {
               const key = nodeKey(node.kind, node.id);
               const position = positions[key];
-              const { color, size } = graphMarkers[node.kind];
+              const marker = graphMarkers[node.kind];
               return <g data-graph-node={key} data-x={position.x} data-y={position.y}>
-                <use href={`#graph-marker-${node.kind}`} x={position.x - size / 2} y={position.y - size / 2} width={size} height={size} fill={`var(${color})`} />
-                {isGraphLandmark(node) && <text class="hidden sm:block" x={position.x} y={position.y + size / 2 + 23} text-anchor="middle" fill="var(--graph-label)" stroke="var(--graph-surface)" stroke-width="4" paint-order="stroke" font-size="22" font-weight="600">{node.name}</text>}
+                <use href={`#graph-marker-${node.kind}`} x={position.x - marker.width / 2} y={position.y - marker.height / 2} width={marker.width} height={marker.height} {...markerPaint(marker)} />
+                {isGraphLandmark(node) && <text class="hidden sm:block" x={position.x} y={position.y + marker.height / 2 + 23} text-anchor="middle" fill="var(--graph-label)" stroke="var(--graph-surface)" stroke-width="4" paint-order="stroke" font-size="22" font-weight="600">{node.name}</text>}
               </g>;
             })}
           </svg>
@@ -109,10 +111,15 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
         </div>
 
         <ul class="flex flex-wrap gap-x-4 gap-y-2 rounded-b-xl border-t border-slate-800 bg-slate-900 px-3 py-3.5 text-xs font-medium text-slate-200 sm:px-4" aria-label="Node types">
-          {Object.entries(graphMarkers).map(([key, marker]) => <li class="flex items-center gap-1.5">
-            <svg aria-hidden="true" viewBox="0 0 10 10" class="size-2.5" fill={`var(${marker.color})`}><path d={marker.path} /></svg>
-            {kinds[key as keyof typeof kinds].plural}
-          </li>)}
+          {Object.entries(graphMarkers).map(([key, marker]) => {
+            const scale = 13 / Math.max(marker.width, marker.height);
+            return <li class="flex items-center gap-1.5">
+              <span class="grid size-4 shrink-0 place-items-center" aria-hidden="true">
+                <svg viewBox="0 0 10 10" preserveAspectRatio="none" width={marker.width * scale} height={marker.height * scale} {...markerPaint(marker)}><path d={marker.path} /></svg>
+              </span>
+              {kinds[key as keyof typeof kinds].plural}
+            </li>;
+          })}
         </ul>
         </div>
       </section>

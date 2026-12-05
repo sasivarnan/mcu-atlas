@@ -318,8 +318,8 @@ function graphStyles(): cytoscape.StylesheetJson {
     {
       selector: 'node',
       style: {
-        width: 'data(size)',
-        height: 'data(size)',
+        width: 'data(width)',
+        height: 'data(height)',
         label: 'data(label)',
         color: toRgb('--graph-label'),
         'text-valign': 'bottom',
@@ -336,10 +336,21 @@ function graphStyles(): cytoscape.StylesheetJson {
         'transition-duration': reducedMotion.matches ? 0 : 150,
       },
     },
-    ...Object.entries(graphMarkers).map(([kind, marker]) => ({
-      selector: `node[kind = "${kind}"]`,
-      style: { shape: marker.shape, 'background-color': toRgb(marker.color), 'underlay-color': toRgb(marker.color) },
-    })),
+    ...Object.entries(graphMarkers).map(([kind, marker]) => {
+      const color = toRgb(marker.color);
+      const outlined = 'ring' in marker && marker.ring;
+      return {
+        selector: `node[kind = "${kind}"]`,
+        style: {
+          shape: marker.shape,
+          'background-color': color,
+          'background-opacity': outlined ? 0 : 1,
+          'border-color': color,
+          'border-width': outlined ? (kind === 'Arc' ? 3.2 : 2) : 0,
+          'underlay-color': color,
+        },
+      };
+    }),
     {
       selector: 'edge',
       style: {
@@ -373,10 +384,13 @@ async function initializeGraphCanvas() {
     container: canvas,
     style: graphStyles(),
     elements: [
-      ...[...nodes].map(([id, node]) => ({
-        data: { id, kind: node.kind, size: graphMarkers[node.kind].size, label: isGraphLandmark(node) ? node.name : '' },
-        position: positions.get(id),
-      })),
+      ...[...nodes].map(([id, node]) => {
+        const { width, height } = graphMarkers[node.kind];
+        return {
+          data: { id, kind: node.kind, width, height, label: isGraphLandmark(node) ? node.name : '' },
+          position: positions.get(id),
+        };
+      }),
       ...shownEdges.map(edge => ({
         classes: isGraphReferenceEdge(edge) ? 'reference' : '',
         data: {
