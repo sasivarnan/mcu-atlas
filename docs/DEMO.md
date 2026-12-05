@@ -22,8 +22,8 @@ Astro, TypeScript, Tailwind CSS v4, Cytoscape.js, Relate WASM, and the Relate No
 | 0:29 | Load sample watch history to reveal the sourced path. |
 | 0:39 | Mark an episode watched and verify browser-local persistence. |
 | 0:49 | Open an unlocked timeline event and check its source. |
-| 0:58 | Explore the full graph. |
-| 1:07 | Inspect an episode node and its connections. |
+| 0:58 | See where story arcs share a title and open the full catalog. |
+| 1:07 | Open an arc’s watch order and locate it in the full graph. |
 | 1:15 | See the Cypher query that Relate runs in the browser worker. |
 
 The [captioned walkthrough](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo/) is made from live app captures. Download the [MP4](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo.mp4) or the [graph screenshot](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/graph-screenshot.jpg) for the submission.

@@ -1,5 +1,6 @@
 ---
 import Brand from '../components/Brand.astro';
+import CrossoverMap from '../components/CrossoverMap.astro';
 import DetailDialog from '../components/DetailDialog.astro';
 import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
@@ -23,13 +24,14 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
     <meta name="theme-color" content="white" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Graph · MCU atlas</title>
+    <noscript><style>#catalog-panel[hidden] { display: block !important; }</style></noscript>
   </head>
   <body class="min-h-screen">
     <a class="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3" href="#graph">Skip to content</a>
     <header class="border-b border-stone-200 bg-white">
       <div class="mx-auto flex max-w-360 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-7 lg:flex-nowrap lg:gap-x-7 lg:py-3.5 xl:px-10">
         <Brand />
-        <nav class="order-3 flex w-full gap-1 border-t border-stone-100 pt-2 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
+        <nav class="graph-nav order-3 flex w-full gap-1 border-t border-stone-100 pt-2 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
           <a class="nav-tab" href="/#timeline">Timeline</a>
           <a class="nav-tab" href="/#characters">Characters</a>
           <a class="nav-tab" href="/#watchlist">Watchlist</a>
@@ -39,34 +41,40 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
       </div>
     </header>
 
-    <main id="graph" class="mx-auto max-w-360 px-4 pt-7 pb-12 sm:px-7 sm:pt-9 xl:px-10">
-      <div class="mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
+    <main id="graph" class="mx-auto max-w-360 px-4 pt-7 pb-8 sm:px-7 sm:pt-9 xl:px-10">
+      <div class="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
         <div>
-          <h1 class="text-[clamp(2.5rem,5.5vw,4.75rem)] leading-none font-extrabold tracking-[-0.06em]">The story graph.</h1>
-          <div class="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-stone-600">
+          <h1 class="text-[clamp(2.75rem,5vw,4.5rem)] leading-none font-extrabold tracking-[-0.06em]">Story graph</h1>
+          <div class="mt-2.5 flex flex-wrap items-center gap-x-2 text-xs text-stone-600 sm:text-sm">
             <span><span id="graph-node-count">{nodes.length}</span> nodes · <span id="graph-edge-count">{edges.length}</span> connections</span>
             <span aria-hidden="true">/</span>
             <span id="graph-status" role="status">Catalog snapshot</span>
           </div>
         </div>
-        <a href="/paths/" class="inline-flex min-h-10 items-center rounded-md bg-stone-950 px-3 text-sm font-semibold text-white hover:bg-stone-700">Find a path</a>
+        <a href="/paths/" class="inline-flex min-h-10 items-center gap-2 rounded-md bg-stone-950 px-3.5 text-sm font-semibold text-white hover:bg-stone-700"><Icon name="route" class="size-4" />Find a path</a>
       </div>
 
-      <section class="graph-stage rounded-lg border border-stone-200 bg-white" aria-label="Interactive story graph">
-        <div class="flex flex-wrap items-center gap-2.5 border-b border-stone-200 px-3 py-2.5 sm:px-4">
-          <div role="search" class="relative min-w-0 grow sm:max-w-80">
+      <section class="graph-stage rounded-xl border border-stone-200 bg-white shadow-xs" aria-label="Interactive story graph">
+        <div class="relative z-2 flex flex-wrap items-center gap-2.5 rounded-t-xl border-b border-stone-200 bg-white px-3 py-2.5 sm:px-4">
+          <div class="inline-flex items-center gap-0.5 rounded-lg bg-stone-100 p-1" role="group" aria-label="Graph view">
+            <button type="button" class="graph-view-button" data-graph-view="map" aria-controls="crossover-panel" aria-pressed="true">Crossover map</button>
+            <button type="button" class="graph-view-button" data-graph-view="catalog" aria-controls="catalog-panel" aria-pressed="false">Full catalog</button>
+          </div>
+          <div role="search" class="relative min-w-40 grow sm:ml-auto sm:max-w-72">
             <div class="flex items-center gap-2 rounded-md border border-stone-300 px-3 focus-within:border-amber-700">
               <Icon name="search" class="size-4 shrink-0 text-stone-600" />
               <input id="graph-search" type="search" class="h-10 w-full bg-transparent text-sm placeholder:text-stone-500 focus:outline-none" aria-label="Find a node" aria-controls="graph-search-results" placeholder="Find a node" autocomplete="off" />
             </div>
             <ul id="graph-search-results" class="absolute inset-x-0 top-full z-10 mt-1 max-h-60 overflow-auto rounded-md border border-stone-200 bg-white shadow-lg" aria-label="Matching nodes" hidden></ul>
           </div>
-          <select id="graph-filter" aria-label="Highlight node type" class="min-h-10 rounded-md border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700">
+          <select id="graph-filter" aria-label="Highlight node type" hidden class="min-h-10 max-w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700">
             <option value="">All types</option>
             {Object.entries(kinds).map(([key, kind]) => <option value={key}>{kind.plural}</option>)}
           </select>
         </div>
 
+        <div id="crossover-panel" class="overflow-hidden rounded-b-xl"><CrossoverMap /></div>
+        <div id="catalog-panel" hidden>
         <div class="relative isolate h-[min(58svh,36rem)] min-h-88 overflow-hidden bg-(--graph-surface) sm:h-[min(66svh,42rem)]" id="graph-viewport">
           <svg id="graph-preview" class="absolute inset-0 size-full" viewBox={viewBox} role="img" aria-label="Atlas network showing all catalog nodes and connections">
             <defs>
@@ -84,24 +92,25 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
               const { color, size } = graphMarkers[node.kind];
               return <g data-graph-node={key} data-x={position.x} data-y={position.y}>
                 <use href={`#graph-marker-${node.kind}`} x={position.x - size / 2} y={position.y - size / 2} width={size} height={size} fill={`var(${color})`} />
-                {isGraphLandmark(node) && <text class="hidden sm:block" x={position.x} y={position.y + size / 2 + 23} text-anchor="middle" fill="var(--graph-label)" stroke="var(--graph-surface)" stroke-width="4" paint-order="stroke" font-size="19" font-weight="600">{node.name}</text>}
+                {isGraphLandmark(node) && <text class="hidden sm:block" x={position.x} y={position.y + size / 2 + 23} text-anchor="middle" fill="var(--graph-label)" stroke="var(--graph-surface)" stroke-width="4" paint-order="stroke" font-size="22" font-weight="600">{node.name}</text>}
               </g>;
             })}
           </svg>
           <div id="graph-canvas" aria-label="Story graph canvas" tabindex="-1" class="absolute inset-0 size-full"></div>
-          <div class="absolute right-3 bottom-3 z-1 flex items-center overflow-hidden rounded-md border border-stone-300 bg-white text-stone-800" aria-label="Zoom controls">
-            <button type="button" data-zoom="out" aria-label="Zoom out" class="size-11 border-r border-stone-200 text-lg hover:bg-stone-100 disabled:text-stone-400" disabled>−</button>
-            <button type="button" data-zoom="in" aria-label="Zoom in" class="size-11 border-r border-stone-200 text-lg hover:bg-stone-100 disabled:text-stone-400" disabled>+</button>
-            <button type="button" data-zoom="fit" class="min-h-11 px-3 text-xs font-semibold hover:bg-stone-100 disabled:text-stone-400" disabled>Fit all</button>
+          <div class="absolute right-3 bottom-3 z-1 flex items-center overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-slate-100" aria-label="Zoom controls">
+            <button type="button" data-zoom="out" aria-label="Zoom out" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>−</button>
+            <button type="button" data-zoom="in" aria-label="Zoom in" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>+</button>
+            <button type="button" data-zoom="fit" class="min-h-11 px-3 text-xs font-semibold hover:bg-slate-800 disabled:text-slate-400" disabled>Fit all</button>
           </div>
         </div>
 
-        <ul class="flex flex-wrap gap-x-4 gap-y-2 border-t border-stone-200 px-3 py-3.5 text-xs font-medium text-stone-700 sm:px-4" aria-label="Node types">
+        <ul class="flex flex-wrap gap-x-4 gap-y-2 rounded-b-xl border-t border-slate-800 bg-slate-900 px-3 py-3.5 text-xs font-medium text-slate-200 sm:px-4" aria-label="Node types">
           {Object.entries(graphMarkers).map(([key, marker]) => <li class="flex items-center gap-1.5">
             <svg aria-hidden="true" viewBox="0 0 10 10" class="size-2.5" fill={`var(${marker.color})`}><path d={marker.path} /></svg>
             {kinds[key as keyof typeof kinds].plural}
           </li>)}
         </ul>
+        </div>
       </section>
 
       <Footer><a href="/updates/" class="underline underline-offset-4">Catalog updates</a></Footer>
@@ -110,6 +119,7 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
     <DetailDialog id="graph-details" headingId="graph-selected-title" title="Node details">
       <p slot="eyebrow" id="graph-selected-kind" class="text-xs font-semibold tracking-wide text-amber-900 uppercase"></p>
       <div id="graph-selected-facts" class="mb-4" hidden></div>
+      <button id="locate-node" type="button" class="mb-4 inline-flex min-h-10 items-center gap-2 rounded-md border border-stone-300 px-3 text-sm font-semibold text-stone-700 hover:border-amber-700 hover:text-amber-900">Locate in full catalog</button>
       <h3 id="graph-connection-count" class="border-t border-stone-200 pt-3 text-sm font-bold">Connections</h3>
       <ul id="graph-neighbors" class="mt-1 divide-y divide-stone-200"></ul>
     </DetailDialog>

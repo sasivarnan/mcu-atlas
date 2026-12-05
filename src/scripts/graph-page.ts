@@ -1,4 +1,4 @@
-import cytoscape from 'cytoscape';
+import type cytoscape from 'cytoscape';
 import { catalog } from '../data/catalog';
 import { catalogNodes, displayEdgeTarget, displayNode, edgeKey, hidesNode, kinds, nodeKey, projectCatalog, relations, shareKey } from '../data/graph';
 import type { GraphEdge, GraphNode, Kind } from '../data/graph';
@@ -15,6 +15,7 @@ const events = new Map(catalog.events.map(event => [event.id, event]));
 const characters = new Map(catalog.characters.map(character => [character.id, character]));
 const titles = new Map(catalog.titles.map(title => [title.id, title]));
 const episodes = new Map(catalog.episodes.map(episode => [episode.id, episode]));
+const arcs = new Map(catalog.arcs.map(arc => [arc.id, arc]));
 const sharedKeys = new Map([...nodes.keys()].map(key => [shareKey(key), key]));
 const graphDetails = bindDetailDialog('graph-details');
 const searchField = element<HTMLInputElement>('graph-search');
@@ -22,12 +23,18 @@ const searchResults = element<HTMLUListElement>('graph-search-results');
 const filter = element<HTMLSelectElement>('graph-filter');
 const canvas = element('graph-canvas');
 const viewport = element('graph-viewport');
+const mapDiagram = element('crossover-diagram');
+const mapPanel = element('crossover-panel');
+const catalogPanel = element('catalog-panel');
+const viewButtons = document.querySelectorAll<HTMLButtonElement>('[data-graph-view]');
 
 let watched = catalogWatchList(titles.keys(), catalog.episodes);
 let shield = readPreference<boolean>('continuity:spoilers', true) !== false;
 let shownEdges = catalogProjection.edges;
 let selectedKey: string | undefined;
 let graph: cytoscape.Core | undefined;
+let catalogLoad: Promise<void> | undefined;
+let view: 'map' | 'catalog' = 'map';
 let preserveViewport = false;
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, classes: string, content?: string) {
@@ -80,6 +87,19 @@ function renderNodeFacts(node: GraphNode) {
     );
   } else if (node.kind === 'Source' && node.url) {
     facts.append(sourceLink('Open source', node.url));
+  } else if (node.kind === 'Arc') {
+    const arc = arcs.get(node.id)!;
+    facts.append(make('p', 'text-sm leading-relaxed text-stone-700', arc.description));
+    const sequence = make('ol', 'mt-3 space-y-1 border-l border-stone-200 pl-3 text-sm');
+    for (const step of arc.steps) {
+      const item = make('li', 'relative');
+      const button = make('button', 'min-h-9 text-left font-semibold text-stone-800 underline decoration-stone-300 underline-offset-4 hover:text-amber-900', titles.get(step.title)?.name);
+      button.type = 'button';
+      button.dataset.pickNode = nodeKey('Title', step.title);
+      item.append(button);
+      sequence.append(item);
+    }
+    facts.append(sequence);
   }
   facts.hidden = !facts.childElementCount;
 }
@@ -142,15 +162,49 @@ function selectNode(key: string, trigger?: HTMLElement) {
   selectedKey = key;
   graph?.elements(':selected').unselect();
   graph?.getElementById(key).select();
+  highlightMap(key);
   renderNodeDetails(key);
   updateGraphHighlights();
   searchResults.hidden = true;
   graphDetails.open(trigger);
 }
 
+function highlightMap(key?: string) {
+  const mapKey = key && [...mapDiagram.querySelectorAll<HTMLButtonElement>('[data-map-node]')]
+    .some(pin => pin.dataset.mapNode === key) ? key : undefined;
+  for (const link of mapDiagram.querySelectorAll<SVGPathElement>('[data-map-from]')) {
+    if (mapKey) link.dataset.active = String(link.dataset.mapFrom === mapKey || link.dataset.mapTo === mapKey);
+    else delete link.dataset.active;
+  }
+}
+
+async function showCatalog() {
+  catalogLoad ??= initializeGraphCanvas().catch(error => {
+    catalogLoad = undefined;
+    console.error(error);
+  });
+  await catalogLoad;
+  if (view === 'catalog') graph?.resize();
+}
+
+function setView(next: 'map' | 'catalog') {
+  view = next;
+  const isCatalog = view === 'catalog';
+  mapPanel.hidden = isCatalog;
+  catalogPanel.hidden = !isCatalog;
+  filter.hidden = !isCatalog;
+  for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.graphView === view));
+  const url = new URL(location.href);
+  if (isCatalog) url.searchParams.set('view', 'catalog');
+  else url.searchParams.delete('view');
+  history.replaceState(null, '', url);
+  if (isCatalog) void showCatalog();
+  if (!searchResults.hidden) renderSearchResults();
+}
+
 function matchingNodes() {
   const term = searchField.value.trim().toLowerCase();
-  const kind = filter.value;
+  const kind = view === 'catalog' ? filter.value : '';
   return [...nodes].filter(([, node]) => (!kind || node.kind === kind)
     && (!term || nodeName(node).toLowerCase().includes(term)));
 }
@@ -181,7 +235,7 @@ function updateGraphHighlights() {
   if (!graph) return;
   const network = graph;
   const matches = new Set(matchingNodes().map(([key]) => key));
-  const filtering = Boolean(searchField.value.trim() || filter.value);
+  const filtering = Boolean(searchField.value.trim() || (view === 'catalog' && filter.value));
   const focus = selectedKey ? network.getElementById(selectedKey).closedNeighborhood() : undefined;
 
   network.batch(() => {
@@ -232,10 +286,10 @@ function graphStyles(): cytoscape.StylesheetJson {
         'text-valign': 'bottom',
         'text-margin-y': 7,
         'text-wrap': 'ellipsis',
-        'text-max-width': '155px',
+        'text-max-width': '250px',
         'text-outline-width': 2,
         'text-outline-color': toRgb('--graph-surface'),
-        'font-size': 19,
+        'font-size': 22,
         'min-zoomed-font-size': 6,
         'font-weight': 600,
         'font-family': 'system-ui, sans-serif',
@@ -263,12 +317,13 @@ function graphStyles(): cytoscape.StylesheetJson {
   ];
 }
 
-function initializeGraphCanvas() {
+async function initializeGraphCanvas() {
+  const { default: Cytoscape } = await import('cytoscape');
   const preview = document.getElementById('graph-preview')!;
   const positions = new Map([...preview.querySelectorAll<SVGGElement>('[data-graph-node]')].map(point => [
     point.dataset.graphNode!, { x: Number(point.dataset.x), y: Number(point.dataset.y) },
   ]));
-  graph = cytoscape({
+  graph = Cytoscape({
     container: canvas,
     style: graphStyles(),
     elements: [
@@ -294,27 +349,44 @@ function initializeGraphCanvas() {
   const network = graph;
   function fitAndReveal() {
     if (!canvas.clientWidth || !canvas.clientHeight) return;
-    network.fit(undefined, 44);
+    network.fit(undefined, Math.min(34, canvas.clientWidth / 12));
     preview.setAttribute('hidden', '');
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-zoom]')) button.disabled = false;
   }
 
   fitAndReveal();
+  if (selectedKey) network.getElementById(selectedKey).select();
 
   network.on('tap', 'node', event => selectNode(event.target.id(), canvas));
   network.on('tap', event => {
     if (event.target === network) {
       selectedKey = undefined;
       network.elements(':selected').unselect();
+      highlightMap();
       updateGraphHighlights();
     }
   });
-  network.on('viewport', () => { preserveViewport = true; });
+  network.on('dragpan scrollzoom pinchzoom', () => { preserveViewport = true; });
   new ResizeObserver(() => {
     network.resize();
     if (!preserveViewport) fitAndReveal();
   }).observe(canvas);
   updateGraphHighlights();
+}
+
+async function locateSelectedNode() {
+  if (!selectedKey) return;
+  graphDetails.dialog.close();
+  searchField.value = '';
+  filter.value = '';
+  setView('catalog');
+  await showCatalog();
+  if (!graph || view !== 'catalog' || !selectedKey) return;
+  const selected = graph.getElementById(selectedKey);
+  preserveViewport = true;
+  graph.fit(selected.closedNeighborhood(), Math.min(56, canvas.clientWidth / 7));
+  updateGraphHighlights();
+  canvas.focus({ preventScroll: true });
 }
 
 function updateSpoilerState() {
@@ -332,14 +404,17 @@ function updateSpoilerState() {
 document.addEventListener('click', event => {
   const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
   if (target?.dataset.pickNode) selectNode(target.dataset.pickNode, target);
+  if (target?.dataset.graphView === 'map' || target?.dataset.graphView === 'catalog') setView(target.dataset.graphView);
+  if (target?.id === 'locate-node') void locateSelectedNode();
   if (target?.id === 'spoiler-toggle') {
     shield = !shield;
     savePreference('continuity:spoilers', shield);
     updateSpoilerState();
   }
   if (target?.dataset.zoom && graph) {
+    preserveViewport = true;
     if (target.dataset.zoom === 'fit') {
-      graph.fit(undefined, 44);
+      graph.fit(undefined, Math.min(34, canvas.clientWidth / 12));
       return;
     }
     const multiplier = target.dataset.zoom === 'in' ? 1.25 : 0.8;
@@ -350,6 +425,13 @@ document.addEventListener('click', event => {
   }
   if (!target?.dataset.pickNode && !(event.target as Element).closest('[role="search"]')) searchResults.hidden = true;
 });
+
+for (const pin of mapDiagram.querySelectorAll<HTMLButtonElement>('[data-map-node]')) {
+  pin.addEventListener('pointerenter', () => highlightMap(pin.dataset.mapNode));
+  pin.addEventListener('pointerleave', () => highlightMap(selectedKey));
+  pin.addEventListener('focus', () => highlightMap(pin.dataset.mapNode));
+  pin.addEventListener('blur', () => highlightMap(selectedKey));
+}
 
 searchField.addEventListener('input', () => {
   renderSearchResults();
@@ -396,10 +478,9 @@ async function confirmLiveGraph() {
 }
 
 updateSpoilerState();
-const linked = new URL(location.href).searchParams.get('node');
+const params = new URL(location.href).searchParams;
+if (params.get('view') === 'catalog') setView('catalog');
+const linked = params.get('node');
 if (linked) selectNode(sharedKeys.get(linked) ?? linked);
 
-requestAnimationFrame(() => setTimeout(() => {
-  initializeGraphCanvas();
-  void confirmLiveGraph();
-}, 0));
+requestAnimationFrame(() => setTimeout(() => void confirmLiveGraph(), 0));

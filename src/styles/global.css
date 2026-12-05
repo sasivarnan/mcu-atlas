@@ -96,16 +96,123 @@ html:has(.detail-dialog[open]) {
 }
 
 .graph-stage {
-  --graph-surface: var(--color-stone-50);
-  --graph-arc: var(--color-amber-700);
-  --graph-title: var(--color-blue-800);
-  --graph-episode: var(--color-sky-700);
-  --graph-character: var(--color-teal-700);
-  --graph-event: var(--color-violet-700);
-  --graph-source: var(--color-stone-500);
-  --graph-step: var(--color-stone-600);
-  --graph-edge: var(--color-stone-400);
-  --graph-reference-edge: var(--color-stone-300);
-  --graph-edge-active: var(--color-amber-700);
-  --graph-label: var(--color-stone-800);
+  --graph-surface: var(--color-slate-950);
+  --graph-arc: var(--color-amber-300);
+  --graph-title: var(--color-sky-300);
+  --graph-episode: var(--color-blue-400);
+  --graph-character: var(--color-teal-300);
+  --graph-event: var(--color-violet-300);
+  --graph-source: var(--color-slate-400);
+  --graph-step: var(--color-slate-300);
+  --graph-edge: var(--color-slate-500);
+  --graph-reference-edge: var(--color-slate-700);
+  --graph-edge-active: var(--color-amber-300);
+  --graph-label: var(--color-slate-100);
+}
+
+.graph-view-button {
+  @apply min-h-9 whitespace-nowrap rounded-md px-2.5 text-sm font-semibold text-stone-600 hover:text-stone-950 sm:px-3;
+}
+
+.graph-view-button[aria-pressed="true"] {
+  @apply bg-white text-stone-950 shadow-xs ring-1 ring-stone-950/5;
+}
+
+.crossover-field {
+  container-type: inline-size;
+  background-color: var(--color-slate-950);
+  background-image:
+    radial-gradient(circle, var(--color-slate-700) 0.65px, transparent 1px),
+    radial-gradient(ellipse at 56% 39%, var(--color-slate-900), var(--color-slate-950) 76%);
+  background-size: 20px 20px, 100% 100%;
+  background-position: center;
+}
+
+.crossover-diagram {
+  position: relative;
+  width: min(100%, 68rem);
+  aspect-ratio: 920 / 474;
+  margin-inline: auto;
+}
+
+.crossover-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.crossover-lines-compact { display: none; }
+
+.map-amber { --map-color: var(--color-amber-300); }
+.map-sky { --map-color: var(--color-sky-300); }
+.map-violet { --map-color: var(--color-violet-300); }
+.map-teal { --map-color: var(--color-teal-300); }
+
+.map-link {
+  fill: none;
+  stroke: var(--map-color);
+  stroke-width: 1.7;
+  stroke-opacity: .53;
+  stroke-linecap: round;
+}
+
+.map-link[data-active="true"] { stroke-opacity: 1; stroke-width: 2.6; }
+.map-link[data-active="false"] { stroke-opacity: .19; }
+
+.map-pin {
+  @apply absolute z-1 inline-flex min-h-11 max-w-[23%] -translate-1/2 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm leading-tight font-semibold;
+  width: max-content;
+  left: var(--wide-x);
+  top: var(--wide-y);
+}
+
+.map-pin:focus-visible { outline-color: var(--color-amber-300); }
+
+.map-arc {
+  @apply border-slate-700 bg-slate-900 text-slate-100 shadow-sm hover:border-slate-400 hover:bg-slate-800;
+}
+
+.map-title {
+  @apply border-slate-600 bg-slate-900 text-slate-50 shadow-md hover:bg-slate-800;
+}
+
+.map-title-shared {
+  border-color: color-mix(in oklab, var(--map-color) 67%, var(--color-slate-900));
+  background-color: color-mix(in oklab, var(--map-color) 12%, var(--color-slate-950));
+}
+
+.map-pin-mark {
+  @apply size-2 shrink-0 rounded-full bg-slate-400;
+}
+
+.map-title .map-pin-mark {
+  @apply rotate-45 rounded-xs;
+  background-color: var(--map-color);
+}
+
+.map-title-shared .map-pin-mark {
+  border: 1px solid var(--map-color);
+  background-color: transparent;
+}
+
+.map-title small {
+  @apply mt-0.5 block text-[0.66rem] font-medium text-amber-200;
+}
+
+@media (max-width: 23.75rem) {
+  .graph-nav { @apply grid grid-cols-4 gap-0; }
+  .graph-nav .nav-tab { @apply px-1 text-xs; }
+}
+
+@container (max-width: 38rem) {
+  .crossover-diagram { width: min(100%, 29rem); aspect-ratio: 360 / 550; }
+  .crossover-lines-wide { display: none; }
+  .crossover-lines-compact { display: block; }
+  .map-pin {
+    @apply max-w-[31%] gap-1.5 px-2 text-xs;
+    left: var(--compact-x);
+    top: var(--compact-y);
+  }
 }
