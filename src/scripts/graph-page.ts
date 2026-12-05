@@ -253,8 +253,9 @@ function updateGraphHighlights() {
       const match = matches.has(key);
       const focused = element.hasClass('focused');
       if (filtering && !match && !focused) element.addClass('faded');
+      const detailLabel = focused && labelNeighborhood && node.kind !== 'Step' && node.kind !== 'Source';
       const showLabel = key === selectedKey || isGraphLandmark(node)
-        || (focused && labelNeighborhood) || (filtering && match && matches.size <= 12);
+        || detailLabel || (filtering && match && matches.size <= 12);
       element.data('label', showLabel ? nodeName(node) : '');
     });
     if (filtering) {
@@ -380,17 +381,23 @@ async function initializeGraphCanvas() {
   updateGraphHighlights();
 }
 
-function frameGraph(network: cytoscape.Core, elements: cytoscape.CollectionArgument, padding: number) {
+function frameGraph(network: cytoscape.Core, elements: cytoscape.CollectionArgument, padding: number, maxZoom = network.maxZoom()) {
+  const bounds = elements.boundingBox({ includeLabels: false });
+  const width = network.width();
+  const height = network.height();
+  const scale = Math.min((width - padding * 2) / bounds.w, (height - padding * 2) / bounds.h, maxZoom);
+  const zoom = Math.max(network.minZoom(), scale);
+  const pan = { x: (width - zoom * (bounds.x1 + bounds.x2)) / 2, y: (height - zoom * (bounds.y1 + bounds.y2)) / 2 };
   preserveViewport = true;
   network.stop(true);
-  if (reducedMotion.matches) network.fit(elements, padding);
-  else network.animate({ fit: { eles: elements, padding } }, cameraMotion);
+  if (reducedMotion.matches) network.viewport({ zoom, pan });
+  else network.animate({ zoom, pan }, cameraMotion);
 }
 
 async function frameSelectedNode() {
   await showCatalog();
   if (!graph || view !== 'catalog' || !selectedKey) return;
-  frameGraph(graph, graph.getElementById(selectedKey).closedNeighborhood(), Math.min(56, canvas.clientWidth / 7));
+  frameGraph(graph, graph.getElementById(selectedKey).closedNeighborhood(), Math.min(56, canvas.clientWidth / 7), 1);
   updateGraphHighlights();
 }
 
