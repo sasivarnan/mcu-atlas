@@ -1,0 +1,24 @@
+{
+  "name": "continuity",
+  "version": "1.0.0",
+  "description": "A source-linked MCU story atlas powered by browser-side Relate.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "verify": "node scripts/verify.mjs",
+    "graph:seed": "node scripts/seed.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@relate/relate-wasm": "1.5.0",
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.4.14",
+    "tailwindcss": "4.3.5"
+  },
+  "private": true,
+  "devDependencies": {
+    "@relate/relate": "1.5.0",
+    "@types/node": "24.19.4"
+  }
+}
