@@ -17,7 +17,7 @@ For the production build, run `npm run build` and `npm run preview`. Deploy `dis
 
 ## Try it
 
-Use **Quick tour** next to homepage search for a short walkthrough of the atlas.
+Use the **?** button next to homepage search for a short walkthrough of the atlas.
 
 1. Open **Find a path**. Run **First Steps → Doomsday**. The route crosses two events. The middle edge cites the studio announcement.
 2. Try **Endgame → Loki** with the spoiler shield enabled. With a fresh watch history, the catch-up plan lists **Avengers: Endgame** and **Loki · Season 1, Episode 1**. Mark those steps watched to reveal the sourced path, or use **Try a sample watch history** to preview it without changing your watchlist.

@@ -40,7 +40,7 @@ for (const page of [graph, pathPage]) {
 const manifest = await readdir(resolve(root, '_astro'));
 const worker = manifest.find(name => /^graph\.worker-.*\.js$/.test(name));
 assert(worker);
-assert(home.includes('id="open-quick-tour"'));
+assert(home.includes('id="open-quick-tour" type="button" aria-label="Quick tour"'));
 assert(manifest.some(name => /^quick-tour\..*\.js$/.test(name)));
 assert(!home.includes('/_astro/quick-tour.'));
 assert(home.includes('href="/graph/"'));

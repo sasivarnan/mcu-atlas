@@ -30,24 +30,28 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
   <body class="min-h-screen">
     <a class="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3" href="#atlas">Skip to content</a>
     <header class="border-b border-stone-200 bg-white">
-      <div class="mx-auto flex max-w-360 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-7 lg:flex-nowrap lg:gap-x-7 lg:py-3.5 xl:px-10">
+      <div class="mx-auto grid max-w-300 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-4 py-2.5 sm:gap-x-4 sm:px-7 lg:grid-cols-[auto_auto_minmax(0,1fr)_auto] lg:py-3 xl:gap-x-6 xl:px-10">
         <Brand href="#timeline" />
-        <nav class="order-3 flex w-full gap-1 border-t border-stone-100 pt-2 max-[359px]:justify-between max-[359px]:[&>.nav-tab]:px-0.5 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
+        <nav class="col-span-2 col-start-1 row-start-2 grid grid-cols-4 gap-1 border-t border-stone-100 pt-2 max-sm:[&>.nav-tab]:px-0.5 max-[359px]:[&>.nav-tab]:text-xs sm:flex lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-0 lg:pt-0" aria-label="Main navigation">
           <a class="nav-tab" data-nav="timeline" aria-current="page" href="#timeline">Timeline</a>
           <a class="nav-tab" data-nav="characters" href="#characters">Characters</a>
           <a class="nav-tab" data-nav="watchlist" href="#watchlist">Watchlist</a>
           <a class="nav-tab" href="/graph/">Graph</a>
         </nav>
-        <div class="order-4 flex min-w-0 w-full gap-2 lg:order-0 lg:ml-auto lg:w-auto lg:max-w-92 lg:flex-1">
-          <form id="search-form" role="search" class="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-stone-300 bg-white px-3 focus-within:border-amber-700">
+        <div class="col-span-2 col-start-1 row-start-3 flex min-w-0 gap-1 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:w-full lg:max-w-96 lg:justify-self-end">
+          <form id="search-form" role="search" class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-stone-300 bg-white px-3 focus-within:border-amber-700">
             <Icon name="search" class="size-4 shrink-0 text-stone-600" />
-            <input id="search" type="search" class="h-10 min-w-0 flex-1 bg-transparent text-sm text-stone-950 placeholder:text-stone-500 focus:outline-none" placeholder="Search the atlas" aria-label="Search events, characters, and titles" autocomplete="off" />
+            <input id="search" type="search" class="h-full min-w-0 flex-1 bg-transparent text-sm text-stone-950 placeholder:text-stone-500 focus:outline-none" placeholder="Search the atlas" aria-label="Search events, characters, and titles" autocomplete="off" />
             <kbd class="hidden rounded border border-stone-200 px-1.5 text-[0.6875rem] text-stone-500 sm:inline lg:hidden xl:inline">/</kbd>
           </form>
-          <button id="open-quick-tour" type="button" aria-haspopup="dialog" aria-expanded="false"
-            class="min-h-11 shrink-0 rounded-md px-2 text-sm font-semibold text-stone-700 hover:bg-stone-100 hover:text-stone-950">Quick tour</button>
+          <button id="open-quick-tour" type="button" aria-label="Quick tour" title="Quick tour" aria-haspopup="dialog" aria-expanded="false"
+            class="grid size-11 shrink-0 place-items-center rounded-md text-stone-600 hover:bg-stone-100 hover:text-stone-950">
+            <Icon name="help" class="size-5" />
+          </button>
         </div>
-        <SpoilerToggle />
+        <div class="col-start-2 row-start-1 justify-self-end lg:col-start-4">
+          <SpoilerToggle />
+        </div>
       </div>
     </header>
 
