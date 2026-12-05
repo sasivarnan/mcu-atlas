@@ -238,7 +238,6 @@ function updateGraphHighlights() {
   const matches = new Set(matchingNodes().map(([key]) => key));
   const filtering = Boolean(searchField.value.trim() || (view === 'catalog' && filter.value));
   const focus = selectedKey ? network.getElementById(selectedKey).closedNeighborhood() : undefined;
-  const labelNeighborhood = Boolean(focus && focus.nodes().length <= 12);
 
   network.batch(() => {
     network.elements().removeClass('faded focused');
@@ -253,9 +252,8 @@ function updateGraphHighlights() {
       const match = matches.has(key);
       const focused = element.hasClass('focused');
       if (filtering && !match && !focused) element.addClass('faded');
-      const detailLabel = focused && labelNeighborhood && node.kind !== 'Step' && node.kind !== 'Source';
-      const showLabel = key === selectedKey || isGraphLandmark(node)
-        || detailLabel || (filtering && match && matches.size <= 12);
+      const showLabel = selectedKey ? key === selectedKey
+        : isGraphLandmark(node) || (filtering && match && matches.size <= 12);
       element.data('label', showLabel ? nodeName(node) : '');
     });
     if (filtering) {
