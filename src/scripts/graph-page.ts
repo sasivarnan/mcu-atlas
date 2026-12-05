@@ -282,9 +282,14 @@ function initializeGraphCanvas() {
   });
 
   const network = graph;
-  network.fit(undefined, 44);
-  preview.setAttribute('hidden', '');
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-zoom]')) button.disabled = false;
+  function fitAndReveal() {
+    if (!canvas.clientWidth || !canvas.clientHeight) return;
+    network.fit(undefined, 44);
+    preview.setAttribute('hidden', '');
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-zoom]')) button.disabled = false;
+  }
+
+  fitAndReveal();
 
   network.on('tap', 'node', event => selectNode(event.target.id(), canvas));
   network.on('tap', event => {
@@ -297,7 +302,7 @@ function initializeGraphCanvas() {
   network.on('viewport', () => { preserveViewport = true; });
   new ResizeObserver(() => {
     network.resize();
-    if (!preserveViewport) network.fit(undefined, 44);
+    if (!preserveViewport) fitAndReveal();
   }).observe(canvas);
   updateGraphHighlights();
 }
