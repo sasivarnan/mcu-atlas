@@ -2,7 +2,7 @@ import cytoscape from 'cytoscape';
 import { catalog } from '../data/catalog';
 import { catalogNodes, displayEdgeTarget, displayNode, edgeKey, hidesNode, kinds, nodeKey, projectCatalog, relations, shareKey } from '../data/graph';
 import type { GraphEdge, GraphNode, Kind } from '../data/graph';
-import { graphColorVariables, graphNodeSize, isGraphLandmark } from '../data/graph-visuals';
+import { graphMarkers, isGraphLandmark, isGraphReferenceEdge } from '../data/graph-visuals';
 import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
 import { changedWatch, readPreference, savePreference, catalogWatchList } from './watch-state';
@@ -234,30 +234,31 @@ function graphStyles(): cytoscape.StylesheetJson {
         'text-wrap': 'ellipsis',
         'text-max-width': '155px',
         'text-outline-width': 2,
-        'text-outline-color': toRgb('--graph-label-background'),
-        'font-size': 14,
+        'text-outline-color': toRgb('--graph-surface'),
+        'font-size': 19,
+        'min-zoomed-font-size': 6,
         'font-weight': 600,
         'font-family': 'system-ui, sans-serif',
       },
     },
-    ...Object.entries(graphColorVariables).map(([kind, variable]) => ({
+    ...Object.entries(graphMarkers).map(([kind, marker]) => ({
       selector: `node[kind = "${kind}"]`,
-      style: { 'background-color': toRgb(variable) },
+      style: { shape: marker.shape, 'background-color': toRgb(marker.color) },
     })),
     {
       selector: 'edge',
       style: {
-        width: 1.5,
+        width: 1.8,
         'line-color': toRgb('--graph-edge'),
-        opacity: 0.72,
         'curve-style': 'straight',
       },
     },
+    { selector: 'edge.reference', style: { width: 1.25, 'line-color': toRgb('--graph-reference-edge') } },
     { selector: '.faded', style: { opacity: 0.17 } },
-    { selector: 'edge.focused', style: { width: 2.2, 'line-color': toRgb('--graph-edge-active'), opacity: 0.95 } },
+    { selector: 'edge.focused', style: { width: 2.6, 'line-color': toRgb('--graph-edge-active'), opacity: 1 } },
     {
       selector: 'node:selected',
-      style: { 'border-width': 3, 'border-color': toRgb('--graph-label'), opacity: 1 },
+      style: { 'border-width': 4, 'border-color': toRgb('--graph-label'), 'z-index': 2, opacity: 1 },
     },
   ];
 }
@@ -272,10 +273,11 @@ function initializeGraphCanvas() {
     style: graphStyles(),
     elements: [
       ...[...nodes].map(([id, node]) => ({
-        data: { id, kind: node.kind, size: graphNodeSize(node), label: isGraphLandmark(node) ? node.name : '' },
+        data: { id, kind: node.kind, size: graphMarkers[node.kind].size, label: isGraphLandmark(node) ? node.name : '' },
         position: positions.get(id),
       })),
       ...shownEdges.map(edge => ({
+        classes: isGraphReferenceEdge(edge) ? 'reference' : '',
         data: {
           id: edgeKey(edge),
           source: nodeKey(edge.fromKind, edge.fromId),

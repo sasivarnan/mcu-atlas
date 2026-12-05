@@ -26,7 +26,7 @@ Astro, TypeScript, Tailwind CSS v4, Cytoscape.js, Relate WASM, and the Relate No
 | 1:07 | Inspect an episode node and its connections. |
 | 1:15 | See the Cypher query that Relate runs in the browser worker. |
 
-The [captioned walkthrough](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo/) is made from live app captures. The [MP4](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo.mp4) is available for download.
+The [captioned walkthrough](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo/) is made from live app captures. Download the [MP4](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo.mp4) or the [graph screenshot](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/graph-screenshot.jpg) for the submission.
 
 ## Submission items
 
