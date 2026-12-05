@@ -96,6 +96,7 @@ html:has(.detail-dialog[open]) {
 }
 
 .graph-stage {
+  --graph-map-height: clamp(29rem, calc(100svh - 14.5rem), 76rem);
   --graph-surface: var(--color-slate-950);
   --graph-arc: var(--color-amber-300);
   --graph-title: var(--color-sky-300);
@@ -113,15 +114,67 @@ html:has(.detail-dialog[open]) {
 }
 
 .graph-workspace {
-  height: clamp(29rem, calc(100svh - 14.5rem), 76rem);
+  height: var(--graph-map-height);
   background-image: radial-gradient(ellipse at center, var(--color-slate-900), transparent 82%);
+}
+
+.graph-inspector {
+  @apply min-w-0 border-b border-slate-700 bg-slate-900 text-slate-100;
+}
+
+.graph-inspector-header {
+  @apply px-3 pt-1 pb-3 sm:px-4;
+}
+
+.graph-inspector-button {
+  @apply inline-flex min-h-11 items-center rounded-md px-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:text-white;
+}
+
+.graph-inspector-links {
+  @apply border-t border-slate-700;
+}
+
+.graph-inspector-links[open] ul {
+  @apply max-h-44 overflow-auto;
+}
+
+.graph-inspector-links[open] .graph-inspector-chevron { rotate: 90deg; }
+
+.graph-focus-active .graph-workspace {
+  height: clamp(23rem, calc(100svh - 25rem), 44rem);
+}
+
+@media (min-width: 64rem) {
+  .graph-focus-active .graph-explorer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 23vw, 22rem);
+    grid-template-rows: var(--graph-map-height);
+  }
+
+  .graph-focus-active .graph-workspace {
+    grid-area: 1 / 1;
+    height: var(--graph-map-height);
+  }
+
+  .graph-inspector {
+    @apply flex flex-col overflow-hidden border-b-0 border-l;
+    grid-area: 1 / 2;
+  }
+
+  .graph-inspector[hidden] { display: none; }
+
+  .graph-inspector-links {
+    @apply flex min-h-0 flex-1 flex-col overflow-auto;
+  }
+
+  .graph-inspector-links[open] ul { max-height: none; }
 }
 
 #graph-canvas { cursor: grab; }
 #graph-canvas:active { cursor: grabbing; }
 
 .graph-depth-button {
-  @apply min-h-9 rounded-md px-2 text-slate-300 hover:bg-slate-800 hover:text-slate-50;
+  @apply min-h-11 rounded-md px-2.5 text-slate-300 hover:bg-slate-800 hover:text-slate-50;
 }
 
 .graph-depth-button[aria-pressed="true"] {
@@ -139,6 +192,7 @@ html:has(.detail-dialog[open]) {
 
 @media (max-width: 40rem) {
   .graph-workspace { height: clamp(30rem, calc(100svh - 13rem), 42rem); }
+  .graph-focus-active .graph-workspace { height: clamp(22rem, calc(100svh - 20rem), 34rem); }
 }
 
 .graph-view-button {

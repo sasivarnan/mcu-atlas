@@ -6,7 +6,8 @@ import { graphPadding, spreadGraphPositions } from '../data/graph-viewport';
 import { graphMarkers, isGraphLandmark, isGraphReferenceEdge, isSupportingNode, overviewNodeSizes } from '../data/graph-visuals';
 import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
-import { graphLabelSize, graphLabelWidth, visibleGraphLabels } from './graph-labels';
+import { graphLabelSize, graphLabelWidth, graphOverviewLabelSize, visibleGraphLabels } from './graph-labels';
+import { arrangeNeighborhood } from './graph-neighborhood';
 import { createMapMotion, reducedMotion } from './map-motion';
 import { changedWatch, readPreference, savePreference, catalogWatchList } from './watch-state';
 
@@ -30,8 +31,16 @@ const hoverCard = element('graph-hover');
 const hoverName = element('graph-hover-name');
 const hoverKind = element('graph-hover-kind');
 const focusPanel = element('graph-focus');
-const focusName = element<HTMLButtonElement>('graph-focus-name');
+const focusName = element('graph-focus-name');
 const focusCount = element('graph-focus-count');
+const focusDetails = element<HTMLButtonElement>('graph-open-details');
+const focusLinks = element<HTMLDetailsElement>('graph-focus-links');
+const focusBack = element<HTMLButtonElement>('graph-focus-back');
+const focusList = element<HTMLUListElement>('graph-focus-neighbors');
+const rings = document.querySelector<SVGSVGElement>('#graph-rings')!;
+const innerRing = rings.querySelector<SVGEllipseElement>('#graph-ring-1')!;
+const outerRing = rings.querySelector<SVGEllipseElement>('#graph-ring-2')!;
+const wideInspector = window.matchMedia('(min-width: 64rem)');
 const canHover = window.matchMedia('(hover: hover)');
 const highlightMap = createMapMotion(element('crossover-diagram'));
 const mapPanel = element('crossover-panel');
@@ -49,8 +58,17 @@ let preserveViewport = false;
 let hoveredNodeKey: string | undefined;
 let hoveredMapKey: string | undefined;
 let focusedMapKey: string | undefined;
-let frameOnClose = false;
 let focusDepth = 1;
+const nodeTrail: { key: string; depth: number }[] = [];
+let mapSnapshot: {
+  positions: Map<string, cytoscape.Position>;
+  zoom: number;
+  pan: cytoscape.Position;
+  width: number;
+  height: number;
+  scrollTop: number | null;
+} | undefined;
+let ringRadii: { innerRadius: number; outerRadius: number } | undefined;
 let overviewZoom = .45;
 let zoomedIn = false;
 const cameraMotion = { duration: 320, easing: 'ease-out-cubic' } as const;
@@ -64,6 +82,10 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, classes: string, co
 
 function nodeName(node: GraphNode) {
   return displayNode(node, shield, watched);
+}
+
+function localName(name: string, centerName: string) {
+  return name.startsWith(`${centerName} · `) ? name.slice(centerName.length + 3) : name;
 }
 
 function sourceLink(label: string, url: string) {
@@ -122,7 +144,7 @@ function renderNodeFacts(node: GraphNode) {
   facts.hidden = !facts.childElementCount;
 }
 
-function connectionRow(edge: GraphEdge, key: string) {
+function connectionRow(edge: GraphEdge, key: string, surface: 'details' | 'explorer') {
   const fromKey = nodeKey(edge.fromKind, edge.fromId);
   const toKey = nodeKey(edge.toKind, edge.toId);
   const outgoing = fromKey === key;
@@ -135,12 +157,14 @@ function connectionRow(edge: GraphEdge, key: string) {
   const gated = (edge.relation === 'CONNECTS' && (hiddenFirst || hiddenLast))
     || (outgoing && hiddenFirst && (edge.relation === 'SUPPORTED_BY' || edge.relation === 'INVOLVES'));
 
-  const row = make('li', 'py-1.5');
-  const name = gated && !outgoing ? 'Connection hidden'
+  const explorer = surface === 'explorer';
+  const row = make('li', explorer ? 'border-t border-slate-800' : 'py-1.5');
+  const connectedName = gated && !outgoing ? 'Connection hidden'
     : outgoing ? displayEdgeTarget(edge, first, last, shield, watched) : nodeName(other);
+  const name = explorer ? localName(connectedName, nodeName(outgoing ? first : last)) : connectedName;
   const text = make('span', 'min-w-0');
   const direction = outgoing ? relations[edge.relation] : `← ${relations[edge.relation]}`;
-  text.append(make('span', 'block text-xs text-stone-600', direction), make('span', 'block text-sm font-semibold', name));
+  text.append(make('span', `block text-xs ${explorer ? 'text-slate-400' : 'text-stone-600'}`, direction), make('span', 'block text-sm font-semibold', name));
 
   if (gated) {
     const maskedConnection = make('div', 'flex min-h-11 items-center');
@@ -149,14 +173,18 @@ function connectionRow(edge: GraphEdge, key: string) {
     return row;
   }
 
-  const button = make('button', 'flex min-h-11 w-full items-center justify-between gap-2 rounded-sm text-left hover:text-amber-900');
+  const button = make('button', `flex min-h-11 w-full items-center justify-between gap-2 rounded-sm py-1.5 text-left ${explorer ? 'text-slate-100 hover:text-amber-200' : 'hover:text-amber-900'}`);
   button.type = 'button';
   button.dataset.pickNode = otherKey;
-  const next = make('span', 'text-stone-500', '›');
+  const next = make('span', explorer ? 'text-slate-400' : 'text-stone-500', '›');
   next.setAttribute('aria-hidden', 'true');
   button.append(text, next);
   row.append(button);
   return row;
+}
+
+function connectionsFor(key: string) {
+  return shownEdges.filter(edge => nodeKey(edge.fromKind, edge.fromId) === key || nodeKey(edge.toKind, edge.toId) === key);
 }
 
 function renderNodeDetails(key: string) {
@@ -166,39 +194,56 @@ function renderNodeDetails(key: string) {
     ? `${kinds[node.kind].singular} · Spoiler hidden` : kinds[node.kind].singular;
   renderNodeFacts(node);
 
-  const connections = shownEdges.filter(edge => nodeKey(edge.fromKind, edge.fromId) === key
-    || nodeKey(edge.toKind, edge.toId) === key);
+  const connections = connectionsFor(key);
   element('graph-connection-count').textContent = `${connections.length} ${connections.length === 1 ? 'connection' : 'connections'}`;
-  element('graph-neighbors').replaceChildren(...connections.map(edge => connectionRow(edge, key)));
+  element('graph-neighbors').replaceChildren(...connections.map(edge => connectionRow(edge, key, 'details')));
 }
 
-function selectNode(key: string, trigger?: HTMLElement) {
+function syncFocusUrl() {
+  const url = new URL(location.href);
+  if (selectedKey) url.searchParams.set('node', shareKey(selectedKey));
+  else url.searchParams.delete('node');
+  if (selectedKey && focusDepth === 2) url.searchParams.set('depth', '2');
+  else url.searchParams.delete('depth');
+  history.replaceState(null, '', url);
+}
+
+function selectNode(key: string, trigger?: HTMLElement, options?: { details?: boolean; previousDepth?: number }) {
   if (!nodes.has(key)) return;
   clearNodeHover();
-  const url = new URL(location.href);
-  url.searchParams.set('node', shareKey(key));
-  history.replaceState(null, '', url);
-  if (key !== selectedKey) focusDepth = 1;
-  frameOnClose = view === 'catalog' && key !== selectedKey;
+  const changed = key !== selectedKey;
+  if (changed) {
+    if (selectedKey && view === 'catalog' && options?.previousDepth === undefined) nodeTrail.push({ key: selectedKey, depth: focusDepth });
+    focusDepth = options?.previousDepth ?? 1;
+  }
   selectedKey = key;
+  syncFocusUrl();
   graph?.elements(':selected').unselect();
   graph?.getElementById(key).select();
   highlightMap(key);
-  renderNodeDetails(key);
-  updateGraphHighlights();
   searchResults.hidden = true;
-  graphDetails.open(trigger);
+  if (view === 'catalog' && (changed || !mapSnapshot)) {
+    searchField.value = '';
+    filter.value = '';
+    renderFocusConnections();
+    void frameSelectedNode();
+  }
+  if (options?.details ?? view === 'map') {
+    renderNodeDetails(key);
+    graphDetails.open(trigger);
+  }
 }
 
 function clearGraphFocus() {
   if (!selectedKey) return;
   selectedKey = undefined;
   focusDepth = 1;
+  nodeTrail.length = 0;
   graph?.elements(':selected').unselect();
-  const url = new URL(location.href);
-  url.searchParams.delete('node');
-  history.replaceState(null, '', url);
+  syncFocusUrl();
   highlightMap(hoveredMapKey ?? focusedMapKey);
+  setExplorerVisible(false);
+  restoreMap();
   updateGraphHighlights();
 }
 
@@ -227,7 +272,12 @@ function setView(next: 'map' | 'catalog') {
   if (isCatalog) url.searchParams.delete('view');
   else url.searchParams.set('view', 'map');
   history.replaceState(null, '', url);
-  if (isCatalog) void showCatalog();
+  if (isCatalog) {
+    if (selectedKey) {
+      renderFocusConnections();
+      void frameSelectedNode();
+    } else void showCatalog();
+  }
   if (!searchResults.hidden) renderSearchResults();
 }
 
@@ -265,12 +315,34 @@ function focusedNeighborhood(network: cytoscape.Core, key: string, depth: number
   return depth === 2 ? direct.union(direct.nodes().closedNeighborhood()) : direct;
 }
 
+function setExplorerVisible(visible: boolean) {
+  focusPanel.hidden = !visible;
+  canvas.closest('.graph-stage')!.classList.toggle('graph-focus-active', visible);
+  element('graph-guide').classList.toggle('sm:block', !visible);
+  element('graph-fit').textContent = visible ? 'Fit view' : 'Fit map';
+  if (!visible) {
+    rings.setAttribute('hidden', '');
+    ringRadii = undefined;
+  }
+}
+
+function renderFocusConnections() {
+  if (!selectedKey) return;
+  const key = selectedKey;
+  const connections = connectionsFor(key);
+  const rows = connections.map(edge => connectionRow(edge, key, 'explorer'));
+  focusList.replaceChildren(...(rows.length ? rows : [make('li', 'py-2 text-sm text-slate-300', 'No direct connections')]));
+  focusList.scrollTop = 0;
+}
+
 function renderFocusPanel(focus?: cytoscape.CollectionReturnValue) {
-  focusPanel.hidden = !selectedKey || !focus?.length;
   if (!selectedKey || !focus?.length) return;
   const name = nodeName(nodes.get(selectedKey)!);
-  focusName.textContent = name;
-  focusName.title = `Open details for ${name}`;
+  if (focusName.textContent !== name) focusName.textContent = name;
+  focusDetails.title = `Open details for ${name}`;
+  const previous = nodeTrail.at(-1);
+  focusBack.hidden = !previous;
+  focusBack.title = previous ? nodeName(nodes.get(previous.key)!) : '';
   const count = focus.edges().length;
   const label = `${focus.nodes().length} nodes · ${count} ${count === 1 ? 'connection' : 'connections'}`;
   if (focusCount.textContent !== label) focusCount.textContent = label;
@@ -286,19 +358,21 @@ function searchMatches() {
 
 function renderGraphLabels(network: cytoscape.Core, matches: ReturnType<typeof searchMatches>) {
   const deepZoom = network.zoom() >= Math.max(.93, overviewZoom * 2.1);
-  const focusedPrefix = selectedKey ? `${nodeName(nodes.get(selectedKey)!)} · ` : '';
+  const centerName = selectedKey ? nodeName(nodes.get(selectedKey)!) : '';
   const labels = network.nodes().toArray().flatMap(element => {
     const key = element.id();
     const node = nodes.get(key)!;
     if (key === hoveredNodeKey) return [];
     if (key === selectedKey) return [{ node: element, name: nodeName(node), priority: 5 }];
-    if (element.hasClass('faded') || element.hasClass('hover-context')) return [];
+    if (element.hasClass('outside-neighborhood') || element.hasClass('faded') || element.hasClass('hover-context')) return [];
     if (selectedKey && element.hasClass('focused')) {
-      const name = nodeName(node);
-      return [{ node: element, name: name.startsWith(focusedPrefix) ? name.slice(focusedPrefix.length) : name,
+      return [{ node: element, name: localName(nodeName(node), centerName),
         priority: isSupportingNode(node.kind) ? 2 : 4 }];
     }
     if (matches?.has(key) && matches.size <= 12) return [{ node: element, name: nodeName(node), priority: 4 }];
+    if (!matches && !hoveredNodeKey && !zoomedIn && network.width() >= 680 && node.kind === 'Arc') {
+      return [{ node: element, name: nodeName(node), priority: 3 }];
+    }
     if (zoomedIn && (isGraphLandmark(node) || deepZoom)) {
       return [{ node: element, name: nodeName(node), priority: isGraphLandmark(node) ? 3 : isSupportingNode(node.kind) ? 1 : 2 }];
     }
@@ -320,10 +394,10 @@ function updateGraphHighlights() {
   zoomedIn = network.zoom() >= Math.max(.53, overviewZoom * 1.43);
 
   network.batch(() => {
-    network.elements().removeClass('faded focused direct-link hover-focus hover-context');
+    network.elements().removeClass('faded focused direct-link outside-neighborhood hover-focus hover-context');
     network.elements().toggleClass('overview', !zoomedIn);
     if (focus?.length) {
-      network.elements().difference(focus).addClass(selectedKey ? 'faded' : 'hover-context');
+      network.elements().difference(focus).addClass(selectedKey ? 'outside-neighborhood' : 'hover-context');
       focus.addClass('focused').removeClass('overview');
       if (selectedKey) network.getElementById(selectedKey).connectedEdges().addClass('direct-link');
       else focus.edges().addClass('hover-focus');
@@ -336,7 +410,6 @@ function updateGraphHighlights() {
   });
   network.batch(() => renderGraphLabels(network, matches));
   if (selectedKey) renderFocusPanel(focus);
-  else focusPanel.hidden = true;
 }
 
 function showNodeHover(node: cytoscape.NodeSingular) {
@@ -413,8 +486,9 @@ function graphStyles(): cytoscape.StylesheetJson {
     }),
     { selector: 'node.overview', style: {
       width: 'data(dotSize)', height: 'data(dotSize)', shape: 'ellipse', 'border-width': 0,
-      'background-color': toRgb('--graph-dot'), 'background-opacity': 1,
+      'background-color': toRgb('--graph-dot'), 'background-opacity': 1, 'font-size': graphOverviewLabelSize,
     } },
+    { selector: 'node.label-above', style: { 'text-valign': 'top', 'text-margin-y': -3 } },
     { selector: 'node.overview[kind = "Arc"]', style: { 'background-color': toRgb('--graph-arc') } },
     { selector: 'node.overview.supporting', style: { 'background-opacity': .44 } },
     {
@@ -440,6 +514,7 @@ function graphStyles(): cytoscape.StylesheetJson {
       selector: 'node:selected',
       style: { 'border-width': 4, 'border-color': toRgb('--graph-label'), 'z-index': 2, opacity: 1 },
     },
+    { selector: '.outside-neighborhood', style: { display: 'none' } },
   ];
 }
 
@@ -510,11 +585,9 @@ async function initializeGraphCanvas() {
   });
   network.on('free', 'node', clearNodeHover);
   bindLocalDrag(network);
-  network.on('tap', 'node', event => selectNode(event.target.id(), canvas));
-  network.on('tap', event => {
-    if (event.target === network) {
-      clearGraphFocus();
-    }
+  network.on('tap', 'node', event => {
+    const key = event.target.id();
+    selectNode(key, key === selectedKey ? focusDetails : canvas, { details: key === selectedKey });
   });
   network.on('dragpan scrollzoom pinchzoom', () => {
     preserveViewport = true;
@@ -528,12 +601,20 @@ async function initializeGraphCanvas() {
       const showDetail = network.zoom() >= Math.max(.53, overviewZoom * 1.43);
       if (showDetail !== zoomedIn) updateGraphHighlights();
       else network.batch(() => renderGraphLabels(network, searchMatches()));
+      renderRings(network);
     });
   });
   reducedMotion.addEventListener('change', () => network.style(graphStyles()));
   new ResizeObserver(() => {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height || width === network.width() && height === network.height()) return;
     network.resize();
-    if (!preserveViewport) fitAndReveal();
+    if (mapSnapshot && selectedKey && view === 'catalog') {
+      layOutFocus(network, selectedKey);
+      fitFocus(network);
+    }
+    else if (!preserveViewport) fitAndReveal();
     updateGraphHighlights();
   }).observe(canvas);
   updateGraphHighlights();
@@ -546,7 +627,7 @@ function bindLocalDrag(network: cytoscape.Core) {
   let moved = false;
 
   network.on('grab', 'node', event => {
-    if (reducedMotion.matches) return;
+    if (reducedMotion.matches || mapSnapshot) return;
     const grabbed: cytoscape.NodeSingular = event.target;
     start = { ...grabbed.position() };
     neighbors = grabbed.neighborhood('node').nodes().toArray().filter(node => !node.locked()).map(node => {
@@ -578,6 +659,19 @@ function bindLocalDrag(network: cytoscape.Core) {
   });
 }
 
+function renderRings(network: cytoscape.Core) {
+  if (!ringRadii) return;
+  const { x, y } = network.pan();
+  const { innerRadius, outerRadius } = ringRadii;
+  const zoom = network.zoom();
+  for (const [circle, radius] of [[innerRing, innerRadius], [outerRing, focusDepth === 2 ? outerRadius : 0]] as const) {
+    circle.setAttribute('cx', String(x));
+    circle.setAttribute('cy', String(y));
+    circle.setAttribute('rx', String(radius * zoom * focusAspect(network)));
+    circle.setAttribute('ry', String(radius * zoom));
+  }
+}
+
 function frameGraph(network: cytoscape.Core, elements: cytoscape.CollectionArgument, padding: number, maxZoom = network.maxZoom()) {
   const bounds = elements.boundingBox({ includeLabels: false });
   const width = network.width();
@@ -591,28 +685,82 @@ function frameGraph(network: cytoscape.Core, elements: cytoscape.CollectionArgum
   else network.animate({ zoom, pan }, cameraMotion);
 }
 
+function fitFocus(network: cytoscape.Core) {
+  if (!selectedKey) return;
+  frameGraph(network, focusedNeighborhood(network, selectedKey, focusDepth), Math.min(76, canvas.clientWidth * .21), 1.3);
+  renderRings(network);
+}
+
+function restoreMap() {
+  if (!graph || !mapSnapshot) return;
+  const { positions, zoom, pan, width, height, scrollTop } = mapSnapshot;
+  graph.stop(true);
+  graph.nodes().positions(node => positions.get(node.id())!);
+  graph.nodes().removeClass('label-above').grabify();
+  graph.elements().removeClass('outside-neighborhood');
+  graph.resize();
+  if (graph.width() === width && graph.height() === height) graph.viewport({ zoom, pan });
+  else frameGraph(graph, graph.elements(), graphPadding(graph.width(), graph.height()));
+  if (scrollTop !== null && !wideInspector.matches) window.scrollTo({ top: scrollTop, behavior: 'instant' });
+  mapSnapshot = undefined;
+}
+
+function focusAspect(network: cytoscape.Core) {
+  return Math.min(1.45, Math.max(1, network.width() / network.height() * .86));
+}
+
+function layOutFocus(network: cytoscape.Core, key: string) {
+  const center = network.getElementById(key);
+  const direct = focusedNeighborhood(network, key, 1);
+  const second = focusedNeighborhood(network, key, 2);
+  const layout = arrangeNeighborhood(center, direct.nodes().difference(center).nodes(), second.nodes().difference(direct.nodes()).nodes(), mapSnapshot!.positions);
+  ringRadii = layout;
+  const aspect = focusAspect(network);
+  network.batch(() => {
+    layout.positions.forEach(({ x, y }, id) => {
+      network.getElementById(id).toggleClass('label-above', y < 0).position({ x: x * aspect, y });
+    });
+  });
+}
+
 async function frameSelectedNode() {
   await showCatalog();
   if (!graph || view !== 'catalog' || !selectedKey) return;
-  frameGraph(graph, focusedNeighborhood(graph, selectedKey, focusDepth), Math.min(56, canvas.clientWidth / 7), 1.15);
+  const network = graph;
+  const opening = !mapSnapshot;
+  const changedNode = opening || network.getElementById(selectedKey).position().x !== 0 || network.getElementById(selectedKey).position().y !== 0;
+  mapSnapshot ??= {
+    positions: new Map(network.nodes().map(node => [node.id(), { ...node.position() }] as const)),
+    zoom: network.zoom(), pan: { ...network.pan() }, width: network.width(), height: network.height(),
+    scrollTop: wideInspector.matches ? null : window.scrollY,
+  };
+  if (opening) focusLinks.open = wideInspector.matches;
+  setExplorerVisible(true);
+  network.resize();
+  network.nodes().ungrabify();
+  layOutFocus(network, selectedKey);
+  rings.removeAttribute('hidden');
   updateGraphHighlights();
+  if (changedNode) {
+    network.stop(true);
+    network.viewport({ zoom: Math.min(network.zoom(), .85), pan: { x: network.width() / 2, y: network.height() / 2 } });
+  }
+  fitFocus(network);
+  if (opening && !wideInspector.matches) focusPanel.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
 async function locateSelectedNode() {
   if (!selectedKey) return;
-  frameOnClose = false;
   graphDetails.dialog.close();
   searchField.value = '';
   filter.value = '';
   setView('catalog');
-  await frameSelectedNode();
+  await showCatalog();
   if (view === 'catalog') canvas.focus({ preventScroll: true });
 }
 
 graphDetails.dialog.addEventListener('close', () => {
   if (view === 'map') highlightMap(selectedKey, true);
-  if (view === 'catalog' && frameOnClose) void frameSelectedNode();
-  frameOnClose = false;
 });
 
 function updateSpoilerState() {
@@ -623,19 +771,33 @@ function updateSpoilerState() {
   track.classList.toggle('justify-end', shield);
   track.classList.toggle('justify-start', !shield);
   if (selectedKey && graphDetails.dialog.open) renderNodeDetails(selectedKey);
+  if (selectedKey && view === 'catalog') renderFocusConnections();
   updateGraphHighlights();
   if (!searchResults.hidden) renderSearchResults();
 }
 
 document.addEventListener('click', event => {
   const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
-  if (target?.dataset.pickNode) selectNode(target.dataset.pickNode, target);
+  if (target?.dataset.pickNode) {
+    const details = view === 'map' || graphDetails.dialog.open;
+    selectNode(target.dataset.pickNode, target, { details });
+    if (!details && event.detail === 0) void showCatalog().then(() => focusDetails.focus({ preventScroll: true }));
+  }
   if (target?.dataset.graphView === 'map' || target?.dataset.graphView === 'catalog') setView(target.dataset.graphView);
   if (target?.id === 'locate-node') void locateSelectedNode();
-  if (target === focusName && selectedKey) selectNode(selectedKey, focusName);
-  if (target?.id === 'graph-clear-focus') clearGraphFocus();
+  if (target === focusDetails && selectedKey) selectNode(selectedKey, focusDetails, { details: true });
+  if (target?.id === 'graph-clear-focus') {
+    clearGraphFocus();
+    if (event.detail === 0) searchField.focus({ preventScroll: true });
+  }
+  if (target === focusBack) {
+    const previous = nodeTrail.pop();
+    if (previous) selectNode(previous.key, undefined, { previousDepth: previous.depth });
+    if (!nodeTrail.length && event.detail === 0) focusDetails.focus({ preventScroll: true });
+  }
   if (target?.dataset.depth && selectedKey) {
     focusDepth = Number(target.dataset.depth);
+    syncFocusUrl();
     void frameSelectedNode();
   }
   if (target?.id === 'spoiler-toggle') {
@@ -646,7 +808,8 @@ document.addEventListener('click', event => {
   if (target?.dataset.zoom && graph) {
     preserveViewport = true;
     if (target.dataset.zoom === 'fit') {
-      frameGraph(graph, graph.elements(), graphPadding(canvas.clientWidth, canvas.clientHeight));
+      if (mapSnapshot && selectedKey) fitFocus(graph);
+      else frameGraph(graph, graph.elements(), graphPadding(canvas.clientWidth, canvas.clientHeight));
       return;
     }
     const multiplier = target.dataset.zoom === 'in' ? 1.25 : 0.8;
@@ -694,10 +857,15 @@ searchField.addEventListener('focus', renderSearchResults);
 searchField.addEventListener('keydown', event => {
   if (event.key === 'Escape') searchResults.hidden = true;
   if (event.key === 'Enter' && searchField.value.trim()) {
+    event.preventDefault();
     const match = matchingNodes()[0];
-    if (match) selectNode(match[0], searchField);
+    if (match) {
+      selectNode(match[0], searchField);
+      if (view === 'catalog') void showCatalog().then(() => focusDetails.focus({ preventScroll: true }));
+    }
   }
 });
+wideInspector.addEventListener('change', () => { focusLinks.open = wideInspector.matches; });
 filter.addEventListener('change', () => {
   updateGraphHighlights();
   if (!searchResults.hidden) renderSearchResults();
@@ -725,6 +893,7 @@ async function confirmLiveGraph() {
     shownEdges = snapshot.edges;
     element('graph-status').textContent = 'Powered by Relate WASM';
     if (selectedKey && graphDetails.dialog.open) renderNodeDetails(selectedKey);
+    if (selectedKey && view === 'catalog') renderFocusConnections();
   } catch (error) {
     console.error(error);
   }
@@ -734,7 +903,7 @@ updateSpoilerState();
 const params = new URL(location.href).searchParams;
 if (params.get('view') === 'map') setView('map');
 const linked = params.get('node');
-if (linked) selectNode(sharedKeys.get(linked) ?? linked);
+if (linked) selectNode(sharedKeys.get(linked) ?? linked, undefined, { previousDepth: params.get('depth') === '2' ? 2 : 1 });
 
 requestAnimationFrame(() => setTimeout(() => {
   if (view === 'catalog') void showCatalog();

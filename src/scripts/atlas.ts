@@ -521,10 +521,6 @@ document.addEventListener('click', event => {
     if (activeEvent) void renderEvidence();
     if (activeCharacter) void refreshCharacter(activeCharacter);
     if (search.value) runSearch();
-  } else if (target.id === 'feature-link') {
-    showPanel('timeline');
-    selectArc('loki', 'new-york');
-    get(mobile.matches ? 'inspector' : 'timeline').scrollIntoView({ block: 'start' });
   } else if (target.id === 'clear-search') {
     showPanel(activePanel, false);
     search.focus();
