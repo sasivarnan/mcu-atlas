@@ -1,24 +1,26 @@
 import { catalog } from '../data/catalog';
+import { groupEpisodes, hasWatchedTitle } from '../data/episode-progress';
 import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey } from '../data/graph';
 import { createGraphClient } from './graph-client';
 import type { StoryRoute } from './queries';
-import { changedWatch, readPreference, rememberWatch, savePreference, saveWatchedList, watchedList } from './watch-state';
+import { changedWatch, readPreference, rememberWatch, savePreference, saveWatchedList, catalogWatchList } from './watch-state';
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const nodes = new Map(catalogNodes(projectCatalog(catalog).records).map(node => [nodeKey(node.kind, node.id), node]));
 const events = new Map(catalog.events.map(event => [event.id, event]));
 const titles = new Map(catalog.titles.map(title => [title.id, title]));
+const episodesByTitle = groupEpisodes(catalog.episodes);
 const byLink = new Map([...nodes.keys()].map(key => [shareKey(key), key]));
 const from = get<HTMLSelectElement>('from');
 const to = get<HTMLSelectElement>('to');
 const output = get('path-result');
 let shield = readPreference('continuity:spoilers', true);
-let watched = watchedList(titles.keys());
+let watched = catalogWatchList(titles.keys(), catalog.episodes);
 let simulation = false;
 let requestId = 0;
 let graph: ReturnType<typeof createGraphClient> | undefined;
 
-const profile = ['avengers', 'infinity-war', 'endgame', 'loki1'];
+const profile = ['avengers', 'infinity-war', 'endgame', 'loki1-e1'];
 
 function tag<K extends keyof HTMLElementTagNameMap>(name: K, classes: string, content?: string) {
   const element = document.createElement(name);
@@ -85,18 +87,20 @@ function renderRoute(route: StoryRoute, options: StoryRoute[]) {
 
   const titleIds = route.nodes.flatMap(step => step.kind === 'Title' ? [step.id]
     : step.kind === 'Event' ? [events.get(step.id)!.title] : []);
-  const next = titleIds.map(id => titles.get(id)!).find(title => !title.status && !watched.has(title.id));
+  const next = titleIds.map(id => titles.get(id)!).find(title => !title.status && !hasWatchedTitle(title.id, watched, episodesByTitle));
   const header = tag('div', 'mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-stone-200 pb-3');
   header.append(tag('p', 'text-sm text-stone-600', `${route.edges.length} ${route.edges.length === 1 ? 'connection' : 'connections'}`));
   if (next) {
     const watchNext = tag('div', 'flex flex-wrap items-center gap-2');
-    watchNext.append(tag('p', 'text-sm font-semibold text-stone-900', `Watch next · ${next.name}`));
+    const upcomingEpisode = episodesByTitle.get(next.id)?.find(episode => !watched.has(episode.id));
+    watchNext.append(tag('p', 'text-sm font-semibold text-stone-900', `Watch next · ${next.name}${upcomingEpisode ? ` · E${upcomingEpisode.number}` : ''}`));
     if (!simulation) {
       const mark = tag('button', 'min-h-9 rounded-md border border-stone-300 px-2 text-xs font-semibold hover:border-amber-700', 'Mark watched');
       mark.type = 'button';
       mark.addEventListener('click', () => {
-        rememberWatch(next.id, true);
-        watched.add(next.id);
+        const unit = upcomingEpisode?.id ?? next.id;
+        rememberWatch(unit, true);
+        watched.add(unit);
         saveWatchedList(watched);
         render();
         void findPath();
@@ -138,7 +142,7 @@ function renderHidden() {
     example.type = 'button';
     example.addEventListener('click', () => {
       simulation = true;
-      watched = new Set([...watchedList(titles.keys()), ...profile]);
+      watched = new Set([...catalogWatchList(titles.keys(), catalog.episodes), ...profile]);
       render();
       void findPath();
     });
@@ -152,7 +156,7 @@ function simulationNote() {
   reset.type = 'button';
   reset.addEventListener('click', () => {
     simulation = false;
-    watched = watchedList(titles.keys());
+    watched = catalogWatchList(titles.keys(), catalog.episodes);
     render();
     void findPath();
   });
@@ -178,7 +182,7 @@ async function findPath() {
   message('Finding a path…');
 
   graph ??= createGraphClient([], true);
-  const blocked = shield ? catalog.events.filter(event => event.spoiler && !watched.has(event.title)).map(event => event.id) : [];
+  const blocked = shield ? catalog.events.filter(event => event.spoiler && !watched.has(event.episode ?? event.title)).map(event => event.id) : [];
   try {
     const { route, alternatives, hidden } = await graph.query<{ route?: StoryRoute; alternatives: StoryRoute[]; hidden: boolean }>({
       type: 'route', from: start, to: end, blocked,
@@ -219,7 +223,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-example
 window.addEventListener('storage', event => {
   if (event.key === 'continuity:spoilers' || changedWatch(event)) {
     shield = readPreference('continuity:spoilers', true);
-    watched = watchedList(titles.keys());
+    watched = catalogWatchList(titles.keys(), catalog.episodes);
     if (simulation) for (const title of profile) watched.add(title);
     render();
     void findPath();

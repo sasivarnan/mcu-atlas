@@ -33,11 +33,11 @@ function upsertCatalog(catalog: Catalog) {
 
 function watch(id: string, watched: boolean) {
   if (watched) {
-    run(`MATCH (t:Title {id: $id, status: 'released'})
+    run(`MATCH (t:Title|Episode {id: $id, status: 'released'})
          MERGE (v:Viewer {id: 'local'})
          MERGE (v)-[:WATCHED]->(t)`, { id });
   } else {
-    run(`MATCH (:Viewer {id: 'local'})-[w:WATCHED]->(:Title {id: $id}) DELETE w`, { id });
+    run(`MATCH (:Viewer {id: 'local'})-[w:WATCHED]->(:Title|Episode {id: $id}) DELETE w`, { id });
   }
 }
 
@@ -65,7 +65,7 @@ async function connect(watched: string[], catalogOnly: boolean) {
   return {
     persistent,
     version: catalog.version,
-    watched: run<{ id: string }>("MATCH (:Viewer {id: 'local'})-[:WATCHED]->(t:Title) RETURN t.id AS id").map(row => row.id),
+    watched: run<{ id: string }>("MATCH (:Viewer {id: 'local'})-[:WATCHED]->(t:Title|Episode) RETURN t.id AS id").map(row => row.id),
   };
 }
 

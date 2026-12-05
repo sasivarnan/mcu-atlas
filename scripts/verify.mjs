@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { Database } from '@relate/relate';
 import { catalog } from '../src/data/catalog.ts';
 import { catalogStatements } from '../src/data/graph.ts';
-import { rememberWatch, watchedList } from '../src/scripts/watch-state.ts';
+import { catalogWatchList, rememberWatch, watchedList } from '../src/scripts/watch-state.ts';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
@@ -81,6 +81,13 @@ await request({ type: 'watch', id: 'endgame', watched: true });
 assert.equal((await request({ type: 'path', arc: 'loki' })).stops[1].watched, true);
 assert.equal((await request({ type: 'path', arc: 'fantastic' })).crossovers[0].arc, 'xmen');
 assert.equal((await request({ type: 'event', id: 'new-york' })).name, 'Battle of New York');
+const lokiEpisodes = catalog.episodes.filter(episode => episode.title === 'loki1');
+await request({ type: 'watch', id: lokiEpisodes[0].id, watched: true });
+assert.equal((await request({ type: 'path', arc: 'loki' })).stops[2].watched, false);
+for (const episode of lokiEpisodes.slice(1)) await request({ type: 'watch', id: episode.id, watched: true });
+assert.equal((await request({ type: 'path', arc: 'loki' })).stops[2].watched, true);
+await request({ type: 'watch', id: lokiEpisodes[0].id, watched: false });
+assert.equal((await request({ type: 'path', arc: 'loki' })).stops[2].watched, false);
 console.log(`Verified all ${nodes.length} nodes and ${edges.length} relationships against live Relate WASM, plus watch and source queries.`);
 const crossover = await request({ type: 'route', from: 'Title:first-steps', to: 'Title:doomsday', blocked: [] });
 assert(!crossover.hidden);
@@ -110,6 +117,9 @@ rememberWatch('avengers', true);
 rememberWatch('endgame', false);
 assert.deepEqual([...watchedList(['avengers', 'endgame'], ['endgame'])], ['avengers']);
 assert.deepEqual([...watchedList(['avengers', 'endgame'], ['endgame', 'avengers'])], ['avengers']);
+rememberWatch('loki1-e2', false);
+assert.deepEqual([...catalogWatchList(['loki1'], lokiEpisodes, ['loki1'])],
+  lokiEpisodes.filter(episode => episode.id !== 'loki1-e2').map(episode => episode.id));
 
 const snapshot = Database.open(resolve('examples/mcu-atlas.rl'), { readOnly: true }).connect();
 assert.equal(Number(snapshot.query('MATCH (n) RETURN count(n) AS n').single().n), nodes.length + 1);
@@ -121,17 +131,19 @@ try {
   const destination = resolve(directory, 'migration.rl');
   const legacy = {
     ...catalog,
-    version: 1,
+    version: 2,
+    episodes: [],
     titles: [...catalog.titles, { id: 'retired-test', name: 'Retired test title', format: 'Film', year: 2000, releaseDate: '2000-01-01' }],
     narratives: [],
   };
   const migration = Database.open(destination).connect();
   for (const { cypher, params } of catalogStatements(legacy)) migration.query(cypher, params);
   migration.query("CREATE (:Viewer {id: 'local'})");
-  migration.query("MATCH (v:Viewer {id: 'local'}), (t:Title {id: 'endgame'}) CREATE (v)-[:WATCHED]->(t)");
+  migration.query("MATCH (v:Viewer {id: 'local'}), (t:Title) WHERE t.id IN ['endgame', 'loki1'] CREATE (v)-[:WATCHED]->(t)");
   for (const { cypher, params } of catalogStatements(catalog)) migration.query(cypher, params);
   assert.equal(Number(migration.query("MATCH (:Title {id: 'retired-test'}) RETURN count(*) AS n").single().n), 0);
   assert.equal(migration.query("MATCH (:Viewer {id: 'local'})-[:WATCHED]->(title:Title) RETURN title.id AS id").single().id, 'endgame');
+  assert.equal(Number(migration.query("MATCH (:Viewer {id: 'local'})-[:WATCHED]->(episode:Episode)-[:EPISODE_OF]->(:Title {id: 'loki1'}) RETURN count(episode) AS n").single().n), lokiEpisodes.length);
   assert.equal(Number(migration.query("MATCH (c:Catalog) RETURN c.version AS version").single().version), catalog.version);
   console.log('Verified persisted native snapshot, catalog migration, and watch preference reconciliation.');
 } finally {

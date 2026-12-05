@@ -5,7 +5,7 @@ import type { GraphEdge, GraphNode, Kind } from '../data/graph';
 import { graphColorVariables, graphNodeSize, isGraphLandmark } from '../data/graph-visuals';
 import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
-import { changedWatch, readPreference, savePreference, watchedList } from './watch-state';
+import { changedWatch, readPreference, savePreference, catalogWatchList } from './watch-state';
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const catalogProjection = projectCatalog(catalog);
@@ -14,6 +14,7 @@ const edgesByKey = new Map(catalogProjection.edges.map(edge => [edgeKey(edge), e
 const events = new Map(catalog.events.map(event => [event.id, event]));
 const characters = new Map(catalog.characters.map(character => [character.id, character]));
 const titles = new Map(catalog.titles.map(title => [title.id, title]));
+const episodes = new Map(catalog.episodes.map(episode => [episode.id, episode]));
 const sharedKeys = new Map([...nodes.keys()].map(key => [shareKey(key), key]));
 const graphDetails = bindDetailDialog('graph-details');
 const searchField = element<HTMLInputElement>('graph-search');
@@ -22,7 +23,7 @@ const filter = element<HTMLSelectElement>('graph-filter');
 const canvas = element('graph-canvas');
 const viewport = element('graph-viewport');
 
-let watched = watchedList(titles.keys());
+let watched = catalogWatchList(titles.keys(), catalog.episodes);
 let shield = readPreference<boolean>('continuity:spoilers', true) !== false;
 let shownEdges = catalogProjection.edges;
 let selectedKey: string | undefined;
@@ -70,6 +71,13 @@ function renderNodeFacts(node: GraphNode) {
   } else if (node.kind === 'Title') {
     const title = titles.get(node.id)!;
     facts.append(make('p', 'text-sm text-stone-600', `${title.format} · ${title.year}${title.status ? ' · Officially announced' : ''}`));
+  } else if (node.kind === 'Episode') {
+    const episode = episodes.get(node.id)!;
+    const source = catalog.sources[episode.source];
+    facts.append(
+      make('p', 'text-sm text-stone-600', watched.has(episode.id) ? 'Watched' : 'Unwatched'),
+      sourceLink(source.label, source.url),
+    );
   } else if (node.kind === 'Source' && node.url) {
     facts.append(sourceLink('Open source', node.url));
   }
@@ -360,7 +368,7 @@ filter.addEventListener('change', () => {
 
 window.addEventListener('storage', event => {
   if (event.key === 'continuity:spoilers' || changedWatch(event)) {
-    watched = watchedList(titles.keys());
+    watched = catalogWatchList(titles.keys(), catalog.episodes);
     shield = readPreference<boolean>('continuity:spoilers', true) !== false;
     updateSpoilerState();
   }

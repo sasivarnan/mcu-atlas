@@ -22,6 +22,12 @@ export const GET: APIRoute = () => {
     }
   }
 
+  const episodes = new Map(catalog.episodes.map(episode => [episode.id, episode]));
+  for (const event of catalog.events) {
+    if (event.episode && episodes.get(event.episode)?.title !== event.title) {
+      throw new Error(`Episode does not belong to the event’s title: ${event.id}`);
+    }
+  }
   return new Response(JSON.stringify(catalog), {
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
   });
