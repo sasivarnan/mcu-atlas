@@ -1,0 +1,188 @@
+---
+import Brand from '../components/Brand.astro';
+import Icon from '../components/Icon.astro';
+import SpoilerToggle from '../components/SpoilerToggle.astro';
+import { catalog } from '../data/catalog';
+import '../styles/global.css';
+
+const initialArc = catalog.arcs[0];
+const firstEvent = catalog.events[0];
+const firstSource = catalog.sources[firstEvent.source];
+const eventTitles = new Map(catalog.titles.map(title => [title.id, title]));
+const events = [...catalog.events].sort((a, b) => a.order - b.order);
+const totalTitles = catalog.titles.filter(title => !title.status).length;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Follow MCU characters, events and timelines with a spoiler-aware watchlist and sources for every connection." />
+    <meta name="theme-color" content="white" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Continuity · MCU Story Atlas</title>
+  </head>
+  <body class="min-h-screen">
+    <a class="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3" href="#atlas">Skip to content</a>
+    <header class="border-b border-stone-200 bg-white">
+      <div class="mx-auto flex max-w-360 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-7 lg:flex-nowrap lg:gap-x-7 lg:py-3.5 xl:px-10">
+        <Brand href="#timeline" />
+        <nav class="order-3 flex w-full gap-1 border-t border-stone-100 pt-2 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
+          <a class="nav-tab" data-nav="timeline" aria-current="page" href="#timeline">Timeline</a>
+          <a class="nav-tab" data-nav="characters" href="#characters">Characters</a>
+          <a class="nav-tab" data-nav="watchlist" href="#watchlist">Watchlist <span id="nav-count" class="hidden rounded bg-stone-200 px-1.5 text-xs text-stone-800"></span></a>
+          <a class="nav-tab" href="/graph/">Graph</a>
+        </nav>
+        <form id="search-form" role="search" class="order-4 flex w-full items-center gap-2 rounded-md border border-stone-300 bg-white px-3 focus-within:border-amber-700 lg:order-0 lg:ml-auto lg:w-auto lg:min-w-56 lg:max-w-80 lg:flex-1">
+          <Icon name="search" class="size-4 shrink-0 text-stone-600" />
+          <input id="search" type="search" class="h-10 min-w-0 flex-1 bg-transparent text-sm text-stone-950 placeholder:text-stone-500 focus:outline-none" placeholder="Search the atlas" aria-label="Search events, characters, and titles" autocomplete="off" />
+          <kbd class="hidden rounded border border-stone-200 px-1.5 text-[0.6875rem] text-stone-500 sm:inline">/</kbd>
+        </form>
+        <SpoilerToggle />
+      </div>
+    </header>
+
+    <main id="atlas" class="mx-auto max-w-360 px-4 pt-7 pb-12 sm:px-7 sm:pt-10 xl:px-10 xl:pt-11">
+      <div class="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.48fr)] xl:gap-x-10">
+        <section class="lg:col-start-1 lg:row-start-1">
+          <h1 class="max-w-4xl text-[clamp(2.5rem,5.5vw,4.75rem)] leading-[0.98] font-extrabold tracking-[-0.06em] text-stone-950">The MCU story atlas.</h1>
+          <div id="feature-banner" class="relative mt-5 overflow-hidden rounded-lg bg-stone-900 text-white sm:mt-6">
+            <img class="h-28 w-full object-cover object-center sm:h-39 xl:h-45" src="/archive.webp" width="1300" height="433" alt="" fetchpriority="high" decoding="async" />
+            <div class="absolute inset-0 bg-linear-to-r from-stone-950/95 via-stone-950/40 to-transparent"></div>
+            <button id="feature-link" type="button" class="absolute inset-0 flex items-center gap-3 px-4 text-left text-xl font-bold tracking-tight text-white hover:text-amber-200 focus-visible:-outline-offset-4 sm:px-7 sm:text-3xl" aria-label="Explore Loki and the TVA">
+              Loki and the TVA <Icon name="arrow" class="size-5 shrink-0 text-amber-200 sm:size-6" />
+            </button>
+          </div>
+          <a id="mobile-resume" class="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-md border border-stone-200 bg-white px-3 text-sm lg:hidden" href="#inspector" hidden>
+            <span class="text-xs text-stone-600">Watch next</span><span id="mobile-next-title" class="font-semibold"></span>
+          </a>
+        </section>
+
+        <div class="min-w-0 pt-6 sm:pt-7 lg:col-start-1 lg:row-start-2">
+          <section id="timeline" data-panel="timeline" aria-labelledby="timeline-title" class="scroll-mt-5">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <h2 id="timeline-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Story timeline</h2>
+              <div class="inline-flex rounded-md border border-stone-200 bg-stone-100 p-0.5" aria-label="Timeline order">
+                <button class="order-button" type="button" data-order="story" aria-pressed="true">Story order</button>
+                <button class="order-button" type="button" data-order="release" aria-pressed="false">Release order</button>
+              </div>
+            </div>
+            <div class="overflow-hidden rounded-lg border border-stone-200 bg-white">
+              <div class="grid grid-cols-[5.1rem_minmax(0,1fr)] gap-3 border-b border-stone-200 bg-stone-100 px-3 py-2.5 text-xs font-semibold text-stone-600 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,0.88fr)] sm:px-4" aria-hidden="true">
+                <span id="order-label">Story era</span><span>Event</span><span class="hidden sm:inline">Title</span>
+              </div>
+              <ul id="timeline-rows" class="divide-y divide-stone-200">
+                {events.map(event => <li data-row={event.id}>
+                  <button type="button" data-event-link={event.id} aria-pressed={event.id === firstEvent.id} class="timeline-row grid min-h-17 w-full grid-cols-[5.1rem_minmax(0,1fr)_1rem] items-center gap-3 px-3 py-2.5 text-left hover:bg-stone-100 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,0.88fr)_1rem] sm:px-4">
+                    <span data-era class="text-xs font-bold text-stone-600 sm:text-sm">{event.era}</span>
+                    <span class="min-w-0">
+                      <span data-row-name class="block text-sm font-bold leading-snug text-stone-950">{event.spoiler ? event.teaser : event.name}</span>
+                      <span class="mt-1 block text-xs text-stone-500 sm:hidden">{eventTitles.get(event.title)?.name}</span>
+                    </span>
+                    <span class="hidden text-xs text-stone-600 sm:block">{eventTitles.get(event.title)?.name}</span>
+                    <Icon name="chevron" class="size-4 text-stone-500" />
+                  </button>
+                </li>)}
+              </ul>
+            </div>
+          </section>
+
+          <section id="characters" data-panel="characters" aria-labelledby="characters-title" hidden class="scroll-mt-5">
+            <h2 id="characters-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Characters</h2>
+            <div class="mt-4 grid gap-2.5 sm:grid-cols-2">
+              {catalog.characters.map(character => <button type="button" data-character={character.id} aria-pressed="false" class="character-card flex min-h-16 items-center gap-3 rounded-lg border border-stone-200 bg-white p-3 text-left hover:border-stone-400">
+                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-bold text-stone-700">{character.initials}</span>
+                <span class="min-w-0">
+                  <span class="block text-sm font-bold">{character.name}</span><span class="block text-xs text-stone-600">{character.subtitle}</span>
+                </span>
+                <Icon name="chevron" class="ml-auto size-4 shrink-0 text-stone-500" />
+              </button>)}
+            </div>
+          </section>
+
+          <section id="watchlist" data-panel="watchlist" aria-labelledby="watchlist-title" hidden class="scroll-mt-5">
+            <h2 id="watchlist-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Watchlist</h2>
+            <p id="watch-progress" class="mt-1 text-sm text-stone-600">0 of {totalTitles} released titles watched</p>
+            <ul class="mt-4 divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white">
+              {catalog.titles.map(title => <li data-title-row={title.id} class="flex min-h-16 items-center gap-3 px-3 py-2 sm:px-4">
+                <Icon name="film" class="size-4 shrink-0 text-stone-500" />
+                <div class="min-w-0">
+                  <p class="text-sm font-bold">{title.name}</p>
+                  <p class="mt-0.5 text-xs text-stone-600">{title.format} · {title.year}</p>
+                </div>
+                {title.status ? <span class="ml-auto shrink-0 rounded bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700">Announced</span> : <button class="watch-action ml-auto min-h-10 shrink-0 rounded-md border border-stone-300 px-2.5 text-xs font-semibold text-stone-700 hover:border-amber-700 hover:text-amber-900" type="button" data-watch={title.id} aria-pressed="false">Mark watched</button>}
+              </li>)}
+            </ul>
+          </section>
+
+          <section id="search-results" data-panel="search-results" aria-labelledby="search-title" hidden class="scroll-mt-5">
+            <div class="flex items-center justify-between gap-3">
+              <h2 id="search-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Search results</h2>
+              <button id="clear-search" type="button" class="min-h-10 rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold">Clear</button>
+            </div>
+            <div id="search-items" class="mt-4"></div>
+          </section>
+        </div>
+
+        <aside id="inspector" aria-label="Story path and sources" class="mt-6 min-w-0 scroll-mt-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:border-l lg:border-stone-200 lg:pl-7 xl:pl-9">
+          <section class="rounded-lg border border-stone-200 bg-white px-4 py-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-x-2">
+              <div class="flex items-center gap-2 leading-tight text-stone-950">
+                <Icon name="route" class="size-5 text-amber-800" />
+                <h2 class="text-lg font-bold tracking-tight">Story path</h2>
+              </div>
+              <a href="/paths/" class="inline-flex min-h-9 items-center text-xs font-semibold text-amber-900 underline underline-offset-4">Find a path</a>
+            </div>
+            <select id="story-arc" aria-label="Story arc" class="mt-2 min-h-10 w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm font-semibold text-stone-800">
+              {catalog.arcs.map(arc => <option value={arc.id}>{arc.name}</option>)}
+            </select>
+            <ol id="story-path" class="my-4 flex items-stretch">
+              {initialArc.steps.map((step, index) => <li class="relative flex min-w-0 flex-1 flex-col items-center">
+                {index < initialArc.steps.length - 1 && <span class="absolute top-3 left-1/2 h-px w-full bg-stone-300" aria-hidden="true"></span>}
+                <button type="button" class="path-stop z-10 flex min-h-12 w-full flex-col items-center gap-2 px-1 text-center text-xs font-semibold text-stone-800 hover:text-amber-900" data-event-link={step.event} aria-pressed={step.event === firstEvent.id}>
+                  <span class="path-dot mt-1.5 size-3.5 rounded-full border-2 border-stone-400 bg-white ring-2 ring-white"></span><span>{step.short}</span>
+                </button>
+              </li>)}
+            </ol>
+            <div id="recommendation" class="border-t border-stone-200 pt-3 text-sm" aria-live="polite">
+              <p class="text-stone-600">Loading watchlist…</p>
+            </div>
+            <div id="crossover" hidden class="mt-3 border-t border-stone-200 pt-3"></div>
+            <details id="query-details" class="mt-3 border-t border-stone-200 pt-3">
+              <summary class="text-xs font-semibold text-stone-600 hover:text-stone-950">View Cypher</summary>
+              <pre id="query-text" class="mt-2 overflow-auto rounded-md bg-stone-100 p-3 text-xs text-stone-700">Loading query…</pre>
+              <p id="graph-status" role="status" class="mt-2 text-xs text-stone-600"></p>
+            </details>
+          </section>
+
+          <section id="evidence" class="mt-3 rounded-lg border border-stone-200 bg-white px-4 py-4 sm:p-5" aria-live="polite">
+            <div class="flex items-center gap-2">
+              <Icon name="evidence" class="size-5 text-amber-800" />
+              <h2 class="text-lg font-bold tracking-tight">Sources</h2>
+            </div>
+            <div id="evidence-content" data-entry={firstEvent.id} class="mt-3">
+              <h3 class="font-bold tracking-tight">{firstEvent.name}</h3>
+              <p class="mt-1 text-xs text-stone-600">{firstEvent.label} · {eventTitles.get(firstEvent.title)?.name}</p>
+              <a class="mt-1 inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-amber-900 underline underline-offset-4" href={firstSource.url} target="_blank" rel="noopener noreferrer">{firstSource.label}<Icon name="diagonal" class="size-3" /></a>
+              <details>
+                <summary class="min-h-9 py-2 text-xs font-semibold text-stone-600 hover:text-stone-950">Scene details</summary>
+                <p class="text-xs font-medium text-stone-600">{firstEvent.scene}</p>
+                <p class="mt-1 text-sm leading-relaxed text-stone-700">{firstEvent.detail}</p>
+              </details>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <footer class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4 text-xs text-stone-600">
+        <span>Continuity is an unofficial MCU fan project.</span>
+        <a href="/updates/" class="underline underline-offset-4">Catalog updates</a>
+        <span>{catalog.titles.length} titles · {catalog.characters.length} characters · {catalog.events.length} events</span>
+      </footer>
+    </main>
+
+    <script>
+      import '../scripts/atlas';
+    </script>
+  </body>
+</html>

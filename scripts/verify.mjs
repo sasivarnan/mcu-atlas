@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir, mkdtemp, rm } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { Database } from '@relate/relate';
+import { catalog } from '../src/data/catalog.ts';
+import { catalogStatements } from '../src/data/graph.ts';
+import { rememberWatch, watchedList } from '../src/scripts/watch-state.ts';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+
+const astroRoot = resolve('node_modules/astro');
+const astroPackage = JSON.parse(await readFile(resolve(astroRoot, 'package.json'), 'utf8'));
+const astro = resolve(astroRoot, typeof astroPackage.bin === 'string' ? astroPackage.bin : astroPackage.bin.astro);
+const build = spawnSync(process.execPath, [astro, 'build'], {
+  env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
+  stdio: 'inherit',
+});
+if (build.status !== 0) process.exit(build.status ?? 1);
+
+const root = resolve('dist');
+const home = await readFile(resolve(root, 'index.html'), 'utf8');
+const graph = await readFile(resolve(root, 'graph/index.html'), 'utf8');
+const pathPage = await readFile(resolve(root, 'paths/index.html'), 'utf8');
+assert(pathPage.includes('Find a story path.'));
+assert(home.includes('href="/paths/"'));
+const manifest = await readdir(resolve(root, '_astro'));
+const worker = manifest.find(name => /^graph\.worker-.*\.js$/.test(name));
+assert(worker);
+assert(home.includes('href="/graph/"'));
+assert(home.includes('alt=""') && home.includes('src="/favicon.svg"'));
+assert(graph.includes('aria-current="page">Graph'));
+const nodes = [...graph.matchAll(/data-graph-node="([^"]+)"/g)].map(match => match[1]);
+const edges = [...graph.matchAll(/data-graph-edge="([^"]+)"/g)].map(match => match[1].replaceAll('&gt;', '>'));
+
+let handle;
+let receive;
+globalThis.self = {
+  performance: globalThis.performance,
+  location: { origin: 'https://continuity.test' },
+  addEventListener(type, callback) {
+    assert.equal(type, 'message');
+    handle = callback;
+  },
+  postMessage(data) {
+    receive(data);
+  },
+};
+globalThis.fetch = async resource => {
+  const pathname = new URL(resource, self.location.origin).pathname;
+  assert(pathname === '/catalog.json' || pathname.startsWith('/_astro/'));
+  const file = await readFile(resolve(root, pathname.slice(1)));
+  return new Response(file, { headers: { 'Content-Type': pathname.endsWith('.wasm') ? 'application/wasm' : 'application/json' } });
+};
+await import(pathToFileURL(resolve(root, '_astro', worker)).href);
+async function request(request) {
+  let reply;
+  receive = value => { reply = value; };
+  await handle({ data: { id: 1, request } });
+  if (reply.error) throw new Error(reply.error);
+  return reply.value;
+}
+
+const info = await request({ type: 'init', catalogOnly: true, watched: [] });
+assert.equal(info.persistent, false);
+const result = await request({ type: 'catalogGraph' });
+assert.deepEqual(new Set(result.nodes.map(({kind, id}) => `${kind}:${id}`)), new Set(nodes));
+assert.deepEqual(new Set(result.edges.map(({fromKind, fromId, relation, toKind, toId}) =>
+  `${fromKind}:${fromId}>${relation}>${toKind}:${toId}`)), new Set(edges));
+assert(!result.nodes.some(node => node.kind === 'Viewer'));
+assert(!result.edges.some(edge => edge.relation === 'WATCHED'));
+assert.equal((await request({ type: 'path', arc: 'loki' })).stops[0].title, 'avengers');
+await request({ type: 'init', catalogOnly: false, watched: ['avengers'] });
+assert.equal((await request({ type: 'path', arc: 'loki' })).stops[0].watched, true);
+await request({ type: 'watch', id: 'endgame', watched: true });
+assert.equal((await request({ type: 'path', arc: 'loki' })).stops[1].watched, true);
+assert.equal((await request({ type: 'path', arc: 'fantastic' })).crossovers[0].arc, 'xmen');
+assert.equal((await request({ type: 'event', id: 'new-york' })).name, 'Battle of New York');
+console.log(`Verified all ${nodes.length} nodes and ${edges.length} relationships against live Relate WASM, plus watch and source queries.`);
+const crossover = await request({ type: 'route', from: 'Title:first-steps', to: 'Title:doomsday', blocked: [] });
+assert(!crossover.hidden);
+assert.deepEqual(crossover.route.nodes.map(node => node.id), ['first-steps', 'fantastic-team', 'crossover', 'doomsday']);
+assert.equal(crossover.route.edges[1].status, 'Officially announced');
+const hidden = await request({ type: 'route', from: 'Title:endgame', to: 'Title:loki1', blocked: ['escape','tva','time-heist','tva-2'] });
+assert(!hidden.route && hidden.hidden);
+console.log('Relate found a sourced crossover and withheld an unwatched spoiler path.');
+
+const watchedRoute = await request({ type: 'route', from: 'Title:endgame', to: 'Title:loki1', blocked: ['tva-2'] });
+assert(watchedRoute.route);
+assert(watchedRoute.route.edges.some(edge => edge.source === 'loki'));
+assert(!watchedRoute.route.nodes.some(node => node.id === 'tva-2'));
+assert(watchedRoute.alternatives.length > 0 && watchedRoute.alternatives.length <= 2);
+assert(watchedRoute.alternatives.every(route => route.edges.length >= watchedRoute.route.edges.length
+  && !route.nodes.some(node => node.id === 'tva-2')
+  && new Set(route.nodes.map(node => `${node.kind}:${node.id}`)).size === route.nodes.length));
+
+const browserStorage = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    getItem: key => browserStorage.get(key) ?? null,
+    setItem: (key, value) => browserStorage.set(key, value),
+  },
+});
+rememberWatch('avengers', true);
+rememberWatch('endgame', false);
+assert.deepEqual([...watchedList(['avengers', 'endgame'], ['endgame'])], ['avengers']);
+assert.deepEqual([...watchedList(['avengers', 'endgame'], ['endgame', 'avengers'])], ['avengers']);
+
+const snapshot = Database.open(resolve('examples/continuity.rl'), { readOnly: true }).connect();
+assert.equal(Number(snapshot.query('MATCH (n) RETURN count(n) AS n').single().n), nodes.length + 1);
+assert.equal(Number(snapshot.query('MATCH ()-[r]->() RETURN count(r) AS n').single().n), edges.length);
+assert.equal(Number(snapshot.query('MATCH (:Viewer) RETURN count(*) AS n').single().n), 0);
+
+const directory = await mkdtemp(resolve(tmpdir(), 'continuity-migration-'));
+try {
+  const destination = resolve(directory, 'migration.rl');
+  const legacy = {
+    ...catalog,
+    version: 1,
+    titles: [...catalog.titles, { id: 'retired-test', name: 'Retired test title', format: 'Film', year: 2000, releaseDate: '2000-01-01' }],
+    narratives: [],
+  };
+  const migration = Database.open(destination).connect();
+  for (const { cypher, params } of catalogStatements(legacy)) migration.query(cypher, params);
+  migration.query("CREATE (:Viewer {id: 'local'})");
+  migration.query("MATCH (v:Viewer {id: 'local'}), (t:Title {id: 'endgame'}) CREATE (v)-[:WATCHED]->(t)");
+  for (const { cypher, params } of catalogStatements(catalog)) migration.query(cypher, params);
+  assert.equal(Number(migration.query("MATCH (:Title {id: 'retired-test'}) RETURN count(*) AS n").single().n), 0);
+  assert.equal(migration.query("MATCH (:Viewer {id: 'local'})-[:WATCHED]->(title:Title) RETURN title.id AS id").single().id, 'endgame');
+  assert.equal(Number(migration.query("MATCH (c:Catalog) RETURN c.version AS version").single().version), catalog.version);
+  console.log('Verified persisted native snapshot, catalog migration, and watch preference reconciliation.');
+} finally {
+  await rm(directory, { recursive: true, force: true });
+}

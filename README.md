@@ -1,0 +1,53 @@
+# Continuity
+
+Find out how two MCU stories connect and what to watch next. Continuity is an unofficial fan atlas for viewers catching up across films and series.
+
+[Live atlas](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/) · [Find a path](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/paths/) · [Catalog updates](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/updates/) · [Devpost demo script and tool disclosures](docs/DEMO.md)
+
+## Run
+
+Use Node.js 24 and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+For the production build, run `npm run build` and `npm run preview`. Deploy `dist/` to a static HTTPS host. OPFS is also available on localhost.
+
+## Try it
+
+1. Open **Find a path**. Run **First Steps → Doomsday**. The route crosses two events. The middle edge cites the studio announcement.
+2. Try **Endgame → Loki** with the spoiler shield enabled. The route is withheld with a fresh watch history. **Try a sample watch history** reveals the sourced path without changing your watchlist.
+3. In **Timeline**, mark **The Avengers** watched. The Loki arc advances to **Avengers: Endgame**. Reload to check persistence and use the info icon to see the recommendation rationale.
+4. Open **Graph** to inspect and share individual nodes. Open **View Cypher** on a path or timeline to see the query behind the result.
+
+## How Relate is used
+
+Astro sends static HTML first. A dedicated Web Worker starts **@relate/relate-wasm 1.5.0** after the page can paint. Relate executes parameterized Cypher to find up to three available paths of up to seven connections, preferring shorter paths and direct story links on ties across events, titles, and characters. Unwatched spoiler events are excluded before selecting a path. The query can report a withheld path without exposing its hidden steps to the page. Curated watch paths are also traversed in Cypher, using the watched state to pick the next released title and the graph to find shared crossover titles.
+
+The [published fixture](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/catalog.rl) is also available for direct download. The live browser store is `opfs://continuity`. The graph browser and path finder use a fresh, in-memory copy of the public catalog. Browser-local watch preferences reconcile changes from a second tab if OPFS is locked. Catalog updates replace changed relationships and remove retired nodes while preserving watch history on stable title IDs.
+
+### Persistent fixture
+
+[examples/continuity.rl](examples/continuity.rl) is a public-catalog snapshot built from the same seed statements as the browser. It contains no watch history. Inspect it directly with the Relate CLI if installed.
+
+```sh
+relate --database examples/continuity.rl --read-only "MATCH (event:Event)-[:SUPPORTED_BY]->(source:Source) RETURN event.name, source.label ORDER BY event.name"
+```
+
+Regenerate to a new path with `npm run graph:seed -- /path/to/continuity.rl`.
+
+### Verify
+
+```sh
+npm run verify
+```
+
+This builds the app, runs its bundled WASM worker in Node, and checks that the complete catalog matches the graph HTML. It exercises sourced path traversal, spoiler withholding, watched state, cross-tab preference reconciliation, snapshot counts, and a persisted catalog migration that removes a retired title while retaining a watched title.
+
+## Editorial policy
+
+The catalog is a curated subset of the MCU and selected legacy X-Men titles. Keep stable title IDs, attach a source to each claim, and label on-screen events, studio announcements and editorial connections. Update `src/data/catalog.ts`, increment the catalog version, regenerate the persistent fixture, and update the changelog. The browser applies the catalog update on the next visit.
+
+Continuity uses Astro, TypeScript, Tailwind CSS v4, Relate WASM and the Relate Node client. Codex assisted with implementation and verification, and OpenAI ImageGen generated the design studies and original archive illustration.
