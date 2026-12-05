@@ -50,7 +50,12 @@ export function verifyCatalog(catalog) {
     assert(event.characters.every(id => characters.has(id)), `Unknown character in ${event.id}`);
     assert.equal(new Set(event.characters).size, event.characters.length, event.id);
     if (event.episode) assert.equal(episodes.get(event.episode)?.title, event.title, event.id);
-    if (event.spoiler) assert(event.teaser?.trim(), `Missing spoiler-safe wording for ${event.id}`);
+    if (event.spoiler) {
+      assert(event.teaser?.trim(), `Missing spoiler-safe wording for ${event.id}`);
+      const title = titles.get(event.title);
+      assert(!title.status, `Spoiler gate must have a watchable release: ${event.id}`);
+      if (title.format === 'Series') assert(event.episode, `Spoiler gate must name a watchable episode: ${event.id}`);
+    }
     if (titles.get(event.title).status) assert.equal(event.label, 'Officially announced', event.id);
   }
   for (const character of characters.values()) {

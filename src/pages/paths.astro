@@ -3,7 +3,7 @@ import GraphWorkspace from '../components/GraphWorkspace.astro';
 import Icon from '../components/Icon.astro';
 import { catalog } from '../data/catalog';
 import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey } from '../data/graph';
-import { storyRouteQuery } from '../scripts/queries';
+import { catchUpQuery, storyRouteQuery } from '../scripts/queries';
 
 const nodes = catalogNodes(projectCatalog(catalog).records);
 const routeKinds = ['Title', 'Character', 'Event'] as const;
@@ -63,7 +63,10 @@ const examples = [
         </div>
         <details class="disclosure path-disclosure mt-5">
           <summary>View Cypher</summary>
+          <h3 class="my-2 text-sm font-semibold">Find a visible path</h3>
           <pre class="mb-3 overflow-auto rounded-md bg-slate-900 p-3 text-xs text-slate-200">{storyRouteQuery}</pre>
+          <h3 class="my-2 text-sm font-semibold">Find the watch steps for a blocked path</h3>
+          <pre class="mb-3 overflow-auto rounded-md bg-slate-900 p-3 text-xs text-slate-200">{catchUpQuery}</pre>
         </details>
       </div>
     </section>

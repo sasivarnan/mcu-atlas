@@ -66,20 +66,40 @@ export type Crossover = {
   event: string;
 };
 
-export const storyRouteQuery = `MATCH (first {id: $fromId}), (last {id: $toId})
+const storyRouteMatch = `MATCH (first {id: $fromId}), (last {id: $toId})
 WHERE labels(first)[0] = $fromKind AND labels(last)[0] = $toKind AND first <> last
-MATCH path = (first)-[:PRESENTED_IN|INVOLVES|CONNECTS*1..7]-(last)
-WHERE all(n IN nodes(path) WHERE NOT (n:Event AND n.id IN $blocked)
-          AND single(other IN nodes(path) WHERE other = n))
+MATCH path = (first)-[:PRESENTED_IN|INVOLVES|CONNECTS*1..7]-(last)`;
+
+const uniqueRouteNodes = 'all(n IN nodes(path) WHERE single(other IN nodes(path) WHERE other = n))';
+const routeOrder = `length(path) AS hops,
+       size([r IN relationships(path) WHERE type(r) = 'INVOLVES' | r]) AS appearances,
+       reduce(key = '', n IN nodes(path) | key + ':' + n.id) AS routeKey`;
+
+export const storyRouteQuery = `${storyRouteMatch}
+WHERE ${uniqueRouteNodes}
+  AND none(n IN nodes(path) WHERE n:Event AND n.id IN $blocked)
 RETURN [n IN nodes(path) | {kind: labels(n)[0], id: n.id}] AS nodes,
        [r IN relationships(path) | {relation: type(r), source: r.source, note: r.note, status: r.status}] AS edges,
-       length(path) AS hops,
-       size([r IN relationships(path) WHERE type(r) = 'INVOLVES' | r]) AS appearances,
-       reduce(key = '', n IN nodes(path) | key + ':' + n.id) AS routeKey
+       ${routeOrder}
 ORDER BY hops, appearances, routeKey
 LIMIT 3`;
+
+export const catchUpQuery = `${storyRouteMatch}
+WHERE ${uniqueRouteNodes}
+RETURN reduce(watch = [], n IN nodes(path) |
+              CASE WHEN n:Event AND n.id IN $blocked AND NOT coalesce(n.episode, n.title) IN watch
+                   THEN watch + [coalesce(n.episode, n.title)] ELSE watch END) AS watchUnits,
+       ${routeOrder}
+ORDER BY size(watchUnits), hops, appearances, routeKey
+LIMIT 1`;
 
 export type StoryRoute = {
   nodes: {kind: 'Title' | 'Event' | 'Character'; id: string}[];
   edges: {relation: 'PRESENTED_IN' | 'INVOLVES' | 'CONNECTS'; source: string | null; note: string | null; status: string | null}[];
+};
+
+export type StoryRouteResult = {
+  route?: StoryRoute;
+  alternatives: StoryRoute[];
+  catchUp: string[];
 };

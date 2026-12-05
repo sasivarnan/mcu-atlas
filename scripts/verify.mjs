@@ -114,7 +114,7 @@ await request({ type: 'watch', id: lokiEpisodes[0].id, watched: false });
 assert.equal((await request({ type: 'path', arc: 'loki' })).stops[2].watched, false);
 console.log(`Verified all ${nodes.length} nodes and ${edges.length} relationships against live Relate WASM, plus watch and source queries.`);
 const crossover = await request({ type: 'route', from: 'Title:first-steps', to: 'Title:doomsday', blocked: [] });
-assert(!crossover.hidden);
+assert.deepEqual(crossover.catchUp, []);
 assert.deepEqual(crossover.route.nodes.map(node => node.id), ['first-steps', 'fantastic-team', 'crossover', 'doomsday']);
 assert.equal(crossover.route.edges[1].status, 'Officially announced');
 const streetLevel = await request({ type: 'route', from: 'Title:hawkeye', to: 'Title:echo', blocked: [] });
@@ -130,10 +130,32 @@ assert(!hidesNode(doomNodes.get('doom-attacks-strange'), true, new Set(['brand-n
 const carolInCredits = await request({ type: 'event', id: 'strange-reports-carol-taken' });
 assert.equal(carolInCredits.label, 'Reported in dialogue');
 const carolSpoiler = await request({ type: 'route', from: 'Character:carol', to: 'Event:strange-reports-carol-taken', blocked: ['strange-reports-carol-taken'] });
-assert(carolSpoiler.hidden && !carolSpoiler.route);
-const hidden = await request({ type: 'route', from: 'Title:endgame', to: 'Title:loki1', blocked: ['escape','tva','time-heist','tva-2'] });
-assert(!hidden.route && hidden.hidden);
-console.log('Relate found a sourced crossover and withheld an unwatched spoiler path.');
+assert.deepEqual(carolSpoiler, { route: undefined, alternatives: [], catchUp: ['brand-new-day-extended'] });
+const spoilers = catalog.events.filter(event => event.spoiler);
+const blockedBy = watched => spoilers.filter(event => !watched.includes(event.episode ?? event.title)).map(event => event.id);
+const lokiRoute = { type: 'route', from: 'Title:endgame', to: 'Title:loki1' };
+assert.deepEqual(await request({ ...lokiRoute, blocked: blockedBy([]) }),
+  { route: undefined, alternatives: [], catchUp: ['endgame', 'loki1-e1'] });
+assert.deepEqual(await request({ ...lokiRoute, blocked: blockedBy(['endgame']) }),
+  { route: undefined, alternatives: [], catchUp: ['loki1-e1'] });
+const unlocked = await request({ ...lokiRoute, blocked: blockedBy(['endgame', 'loki1-e1']) });
+assert(unlocked.route);
+assert.deepEqual(unlocked.catchUp, []);
+
+const sameCut = await request({
+  type: 'route', from: 'Event:strange-reports-carol-taken', to: 'Event:doom-attacks-strange', blocked: blockedBy([]),
+});
+assert.deepEqual(sameCut, { route: undefined, alternatives: [], catchUp: ['brand-new-day-extended'] });
+const longerRoute = { type: 'route', from: 'Title:endgame', to: 'Title:visionquest' };
+const shortestRoute = await request({ ...longerRoute, blocked: [] });
+assert(shortestRoute.route.nodes.some(node => node.id === 'doom-awakens-wanda'));
+assert.deepEqual(await request({ ...longerRoute, blocked: blockedBy([]) }),
+  { route: undefined, alternatives: [], catchUp: ['endgame'] });
+const longerUnlocked = await request({ ...longerRoute, blocked: blockedBy(['endgame']) });
+assert(longerUnlocked.route.edges.length > shortestRoute.route.edges.length);
+assert.deepEqual(await request({ type: 'route', from: 'Title:captain-marvel', to: 'Title:loki2', blocked: blockedBy([]) }),
+  { route: undefined, alternatives: [], catchUp: [] });
+console.log('Relate verified sourced paths and minimum-watch catch-up plans without returning hidden events.');
 
 const watchedRoute = await request({ type: 'route', from: 'Title:endgame', to: 'Title:loki1', blocked: ['tva-2'] });
 assert(watchedRoute.route);

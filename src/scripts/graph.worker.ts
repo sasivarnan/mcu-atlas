@@ -2,7 +2,7 @@ import init, { RelateDb } from '@relate/relate-wasm';
 import wasmUrl from '@relate/relate-wasm/relate_bg.wasm?url';
 import type { Catalog } from '../data/catalog';
 import { catalogLabels, catalogRelations, catalogStatements } from '../data/graph';
-import { characterQuery, crossoverQuery, eventQuery, pathQuery, storyRouteQuery } from './queries';
+import { catchUpQuery, characterQuery, crossoverQuery, eventQuery, pathQuery, storyRouteQuery, type StoryRoute, type StoryRouteResult } from './queries';
 
 type Request =
   | { type: 'init'; watched: string[]; catalogOnly: boolean }
@@ -95,10 +95,11 @@ scope.addEventListener('message', async ({ data }: MessageEvent<{ id: number; re
           toId: request.to.slice(toIndex + 1),
           blocked: request.blocked,
         };
-        const [route, ...alternatives] = run(storyRouteQuery, args);
-        const hidden = !route && request.blocked.length > 0
-          && Boolean(run(storyRouteQuery, { ...args, blocked: [] })[0]);
-        value = { route, alternatives, hidden };
+        const [route, ...alternatives] = run<StoryRoute>(storyRouteQuery, args);
+        const catchUp = !route && request.blocked.length > 0
+          ? run<{ watchUnits: string[] }>(catchUpQuery, args)[0]?.watchUnits ?? []
+          : [];
+        value = { route, alternatives, catchUp } satisfies StoryRouteResult;
         break;
       }
       case 'path':

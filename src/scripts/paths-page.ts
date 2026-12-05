@@ -4,13 +4,14 @@ import { groupEpisodes, hasWatchedTitle } from '../data/episode-progress';
 import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey, type Kind } from '../data/graph';
 import { graphMarkers, markerPaint } from '../data/graph-visuals';
 import { createGraphClient } from './graph-client';
-import type { StoryRoute } from './queries';
+import type { StoryRoute, StoryRouteResult } from './queries';
 import { changedWatch, readPreference, rememberWatch, savePreference, saveWatchedList, catalogWatchList } from './watch-state';
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const nodes = new Map(catalogNodes(projectCatalog(catalog).records).map(node => [nodeKey(node.kind, node.id), node]));
 const events = new Map(catalog.events.map(event => [event.id, event]));
 const titles = new Map(catalog.titles.map(title => [title.id, title]));
+const episodes = new Map(catalog.episodes.map(episode => [episode.id, episode]));
 const episodesByTitle = groupEpisodes(catalog.episodes);
 const byLink = new Map([...nodes.keys()].map(key => [shareKey(key), key]));
 const from = get<HTMLSelectElement>('from');
@@ -63,6 +64,21 @@ const titleEvidence: Record<Event['label'], string> = {
 };
 
 const routeAction = 'inline-flex min-h-11 items-center rounded-md border border-slate-600 px-2.5 text-sm font-semibold text-slate-100 hover:border-sky-300 hover:bg-slate-800';
+
+function watchButton(id: string, description: string) {
+  const button = tag('button', `${routeAction} shrink-0`, 'Mark watched');
+  button.type = 'button';
+  button.setAttribute('aria-label', `Mark watched: ${description}`);
+  button.addEventListener('click', () => {
+    rememberWatch(id, true);
+    watched.add(id);
+    saveWatchedList(watched);
+    render();
+    resultHeading.focus({ preventScroll: true });
+    void findPath();
+  });
+  return button;
+}
 
 function routeMarker(kind: Kind) {
   const marker = graphMarkers[kind];
@@ -130,17 +146,8 @@ function renderRoute(route: StoryRoute, options: StoryRoute[], compareOpen = fal
     const upcomingEpisode = episodesByTitle.get(next.id)?.find(episode => !watched.has(episode.id));
     watchNext.append(tag('p', 'text-sm font-semibold text-slate-100', `Watch next · ${next.name}${upcomingEpisode ? ` · E${upcomingEpisode.number}` : ''}`));
     if (!simulation) {
-      const mark = tag('button', routeAction, 'Mark watched');
-      mark.type = 'button';
-      mark.addEventListener('click', () => {
-        const unit = upcomingEpisode?.id ?? next.id;
-        rememberWatch(unit, true);
-        watched.add(unit);
-        saveWatchedList(watched);
-        render();
-        void findPath();
-      });
-      watchNext.append(mark);
+      const description = upcomingEpisode ? `${next.name}, episode ${upcomingEpisode.number}` : next.name;
+      watchNext.append(watchButton(upcomingEpisode?.id ?? next.id, description));
     }
     header.append(watchNext);
   }
@@ -167,8 +174,38 @@ function renderRoute(route: StoryRoute, options: StoryRoute[], compareOpen = fal
   }
 }
 
-function renderHidden() {
-  message('A connection exists, but it would reveal an event from an unwatched title.');
+function renderCatchUp(watchUnits: string[]) {
+  const steps = watchUnits.map(id => {
+    const episode = episodes.get(id);
+    return { id, episode, title: titles.get(episode?.title ?? id)! };
+  }).sort((first, second) => first.title.releaseDate.localeCompare(second.title.releaseDate)
+    || (first.episode?.number ?? 0) - (second.episode?.number ?? 0));
+
+  const panel = tag('section', 'rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 sm:px-4');
+  const heading = tag('h3', 'text-base font-bold text-slate-50', 'Catch up to unlock a path');
+  heading.id = 'catch-up-title';
+  panel.setAttribute('aria-labelledby', heading.id);
+  panel.append(heading, tag('p', 'mt-1 text-sm text-slate-300', 'The spoiler shield keeps story details hidden until you’ve watched these steps.'));
+
+  const list = tag('ul', 'mt-3 divide-y divide-slate-700 border-t border-slate-700');
+  for (const { id, episode, title } of steps) {
+    const row = tag('li', 'flex flex-wrap items-center justify-between gap-2 py-2');
+    const name = tag('div', 'min-w-0');
+    name.append(tag('p', 'font-semibold text-slate-50', title.name));
+    if (episode) name.append(tag('p', 'text-sm text-slate-300', `Episode ${episode.number}`));
+    const description = episode ? `${title.name}, episode ${episode.number}` : title.name;
+    row.append(name);
+    if (!simulation) row.append(watchButton(id, description));
+    list.append(row);
+  }
+  panel.append(list);
+  const earlierEpisodes = steps.some(({ episode, title }) => episode && episodesByTitle.get(title.id)!.some(
+    earlier => earlier.number < episode.number && !watched.has(earlier.id) && !watchUnits.includes(earlier.id),
+  ));
+  if (earlierEpisodes) {
+    panel.append(tag('p', 'mt-2 text-sm text-slate-300', 'These episodes unlock the route. Watch earlier episodes first if you’re new to the season.'));
+  }
+
   const actions = tag('div', 'mt-3 flex flex-wrap gap-2');
   const watch = tag('a', routeAction, 'Open watchlist');
   watch.href = '/#watchlist';
@@ -184,7 +221,7 @@ function renderHidden() {
     });
     actions.append(example);
   }
-  output.append(actions);
+  output.replaceChildren(panel, actions);
 }
 
 function simulationNote() {
@@ -221,12 +258,12 @@ async function findPath() {
   graph ??= createGraphClient([], true);
   const blocked = shield ? catalog.events.filter(event => event.spoiler && !watched.has(event.episode ?? event.title)).map(event => event.id) : [];
   try {
-    const { route, alternatives, hidden } = await graph.query<{ route?: StoryRoute; alternatives: StoryRoute[]; hidden: boolean }>({
+    const { route, alternatives, catchUp } = await graph.query<StoryRouteResult>({
       type: 'route', from: start, to: end, blocked,
     });
     if (id !== requestId) return;
     if (route) renderRoute(route, [route, ...alternatives]);
-    else if (hidden) renderHidden();
+    else if (catchUp.length) renderCatchUp(catchUp);
     else message('No path within seven connections in the current catalog. Try another pair.');
   } catch (error) {
     if (id !== requestId) return;
