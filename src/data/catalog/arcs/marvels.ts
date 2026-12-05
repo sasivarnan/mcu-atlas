@@ -4,6 +4,10 @@ import type { ArcExpansion } from "../arc.ts";
 export const marvels: ArcExpansion = {
   id: "marvels", name: "Captain Marvel and the Marvels",
   description: "Follow Carol Danvers, Kamala Khan, and Monica Rambeau through the stories that bring them together.",
+  sharedSteps: [
+    { title: "wandavision", short: "WandaVision", event: "westview-arrival", reason: "See Westview before following Monica Rambeau into The Marvels." },
+  ],
+  watchOrder: ["captain-marvel", "wandavision", "ms-marvel", "secret-invasion", "marvels"],
   chapters: [
     {
       id: "captain-marvel", title: "Captain Marvel", released: "2019-03-08",

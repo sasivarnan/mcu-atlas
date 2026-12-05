@@ -1,4 +1,5 @@
 import { catalog } from '../data/catalog';
+import type { Event } from '../data/catalog';
 import { groupEpisodes, hasWatchedTitle } from '../data/episode-progress';
 import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey } from '../data/graph';
 import { createGraphClient } from './graph-client';
@@ -53,6 +54,12 @@ function render() {
   track.classList.toggle('justify-start', !shield);
 }
 
+const titleEvidence: Record<Event['label'], string> = {
+  'Shown on screen': 'This event is shown in the connected title.',
+  'Reported in dialogue': 'A character describes this event in the connected title.',
+  'Officially announced': 'The studio announced this connection for the title.',
+};
+
 function renderRoute(route: StoryRoute, options: StoryRoute[]) {
   const keys = keysFor(route);
   const list = tag('ol', 'space-y-1');
@@ -69,7 +76,7 @@ function renderRoute(route: StoryRoute, options: StoryRoute[]) {
       const event = events.get(step.kind === 'Event' ? step.id : previous.id)!;
       const source = catalog.sources[(edge.source ?? event.source) as keyof typeof catalog.sources];
       const relation = edge.relation === 'PRESENTED_IN'
-        ? (event.label === 'Officially announced' ? 'The studio announced this connection for the title.' : 'This event is shown in the connected title.')
+        ? titleEvidence[event.label]
         : 'This character is involved in the connected event.';
       row.append(tag('p', 'mt-1 text-xs font-semibold text-amber-900', edge.status ?? event.label));
       row.append(tag('p', 'mt-1 text-sm leading-relaxed text-stone-700', edge.note ?? relation));

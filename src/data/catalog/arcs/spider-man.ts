@@ -4,6 +4,12 @@ import type { ArcExpansion } from "../arc.ts";
 export const spiderMan: ArcExpansion = {
   id: "spider-man", name: "Peter Parker and the Multiverse",
   description: "Follow the MCU’s Peter Parker from his first solo adventure through the fallout of a spell.",
+  sharedSteps: [
+    { title: "civil-war", short: "Civil War", event: "accords", reason: "See Peter Parker’s first MCU appearance." },
+    { title: "infinity-war", short: "Infinity War", event: "snap", reason: "Follow Peter into the Avengers’ fight against Thanos." },
+    { title: "endgame", short: "Endgame", event: "battle-of-earth", reason: "Continue Peter’s story before the next Spider-Man film." },
+  ],
+  watchOrder: ["civil-war", "homecoming", "infinity-war", "endgame", "far-from-home", "no-way-home", "brand-new-day"],
   chapters: [
     {
       id: "homecoming", title: "Spider-Man: Homecoming", released: "2017-07-07",

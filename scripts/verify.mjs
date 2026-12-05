@@ -4,7 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Database } from '@relate/relate';
 import { catalog } from '../src/data/catalog.ts';
-import { catalogStatements } from '../src/data/graph.ts';
+import { catalogNodes, catalogStatements, hidesNode, projectCatalog } from '../src/data/graph.ts';
+import { crossoverMap } from '../src/data/crossover-map.ts';
 import { catalogWatchList, rememberWatch, watchedList } from '../src/scripts/watch-state.ts';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
@@ -38,6 +39,10 @@ assert(graph.includes('<dialog id="graph-details"') && home.includes('<dialog id
 assert(home.includes('<title>MCU atlas · Story tracker</title>'));
 assert(home.includes('https://sasivarnan.com') && graph.includes('https://sasivarnan.com'));
 assert(!graph.includes('id="graph-nodes"') && !graph.includes('id="graph-edges"'));
+const sharedTitles = crossoverMap(catalog);
+assert.deepEqual([...graph.matchAll(/data-crossover-view="([^"]+)"/g)].map(match => match[1]), sharedTitles.map(title => title.id));
+assert.equal((graph.match(/data-map-from="Title:/g) ?? []).length, sharedTitles.reduce((total, title) => total + title.arcs.length, 0));
+assert(home.includes('id="timeline-scroll"') && (home.match(/data-catalog-scroll/g) ?? []).length === 4);
 const nodes = [...graph.matchAll(/data-graph-node="([^"]+)"/g)].map(match => match[1]);
 const edges = [...graph.matchAll(/data-graph-edge="([^"]+)"/g)].map(match => match[1].replaceAll('&gt;', '>'));
 
@@ -81,6 +86,9 @@ assert.equal((await request({ type: 'path', arc: 'loki' })).stops[0].title, 'ave
 for (const arc of catalog.arcs) {
   const path = await request({ type: 'path', arc: arc.id });
   assert.deepEqual(path.stops.map(stop => [stop.title, stop.event]), arc.steps.map(step => [step.title, step.event]), arc.id);
+  const mapped = sharedTitles.filter(title => title.arcs.some(other => other.id === arc.id))
+    .flatMap(title => title.arcs.filter(other => other.id !== arc.id).map(other => [other.id, title.name].join(':')));
+  assert.deepEqual(new Set(path.crossovers.map(crossover => [crossover.arc, crossover.titleName].join(':'))), new Set(mapped), arc.id);
 }
 await request({ type: 'init', catalogOnly: false, watched: ['avengers'] });
 assert.equal((await request({ type: 'path', arc: 'loki' })).stops[0].watched, true);
@@ -103,6 +111,17 @@ assert.equal(crossover.route.edges[1].status, 'Officially announced');
 const streetLevel = await request({ type: 'route', from: 'Title:hawkeye', to: 'Title:echo', blocked: [] });
 assert.deepEqual(streetLevel.route.nodes.map(node => node.id), ['hawkeye', 'hawkeye-opening', 'echo-opening', 'echo']);
 assert.equal(streetLevel.route.edges[1].source, 'release-echo');
+const doomNodes = new Map(catalogNodes(projectCatalog(catalog).records).filter(node => node.kind === 'Event').map(node => [node.id, node]));
+assert(hidesNode(doomNodes.get('doom-takes-banner'), true, new Set(['endgame'])));
+assert(!hidesNode(doomNodes.get('doom-takes-banner'), true, new Set(['endgame-encore'])));
+assert(hidesNode(doomNodes.get('doom-awakens-wanda'), true, new Set(['visionquest-e7'])));
+assert(!hidesNode(doomNodes.get('doom-awakens-wanda'), true, new Set(['visionquest-e8'])));
+assert(hidesNode(doomNodes.get('doom-attacks-strange'), true, new Set(['brand-new-day'])));
+assert(!hidesNode(doomNodes.get('doom-attacks-strange'), true, new Set(['brand-new-day-extended'])));
+const carolInCredits = await request({ type: 'event', id: 'strange-reports-carol-taken' });
+assert.equal(carolInCredits.label, 'Reported in dialogue');
+const carolSpoiler = await request({ type: 'route', from: 'Character:carol', to: 'Event:strange-reports-carol-taken', blocked: ['strange-reports-carol-taken'] });
+assert(carolSpoiler.hidden && !carolSpoiler.route);
 const hidden = await request({ type: 'route', from: 'Title:endgame', to: 'Title:loki1', blocked: ['escape','tva','time-heist','tva-2'] });
 assert(!hidden.route && hidden.hidden);
 console.log('Relate found a sourced crossover and withheld an unwatched spoiler path.');

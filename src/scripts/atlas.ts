@@ -1,4 +1,5 @@
 import { catalog } from '../data/catalog';
+import { compareStoryEvents } from '../data/catalog/coverage';
 import { groupEpisodes, hasWatchedTitle } from '../data/episode-progress';
 import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
@@ -20,6 +21,7 @@ const episodes = new Map(catalog.episodes.map(episode => [episode.id, episode]))
 const watchableIds = [...titles.keys()].filter(id => !episodesByTitle.has(id)).concat([...episodes.keys()]);
 const arcs = new Map(catalog.arcs.map(arc => [arc.id, arc]));
 const search = get<HTMLInputElement>('search');
+const catalogScrollRegions = all('[data-catalog-scroll]');
 const storyDetails = bindDetailDialog('atlas-details');
 const mobile = matchMedia('(max-width: 1023px)');
 const spoilerKey = 'continuity:spoilers';
@@ -118,7 +120,7 @@ function updateWatchedUI() {
 
 function renderRows() {
   const rows = all<HTMLLIElement>('#timeline-rows [data-row]');
-  rows.sort((a, b) => {
+  const orderedRows = [...rows].sort((a, b) => {
     const first = events.get(a.dataset.row!)!;
     const second = events.get(b.dataset.row!)!;
     return activeOrder === 'story' ? compareStoryEvents(first, second)
@@ -134,7 +136,16 @@ function renderRows() {
     row.querySelector('[data-era]')!.textContent = activeOrder === 'story' ? event.era : String(titles.get(event.title)!.year);
     row.querySelector('[data-row-name]')!.textContent = currentEventName(event);
     row.querySelector('button')!.setAttribute('aria-pressed', String(event.id === activeEvent));
-    get('timeline-rows').append(row);
+  }
+  if (orderedRows.some((row, index) => row !== rows[index])) get('timeline-rows').replaceChildren(...orderedRows);
+}
+
+function fitCatalogLists() {
+  for (const region of catalogScrollRegions) {
+    if (!region.getClientRects().length) continue;
+    const top = region.getBoundingClientRect().top + window.scrollY;
+    const available = document.documentElement.clientHeight - top - 16;
+    region.style.setProperty('--catalog-list-height', `${Math.max(144, Math.floor(available))}px`);
   }
 }
 
@@ -156,6 +167,7 @@ function showPanel(panel: Panel, updateUrl = true) {
     if (nav.dataset.nav === panel) nav.setAttribute('aria-current', 'page');
     else nav.removeAttribute('aria-current');
   }
+  fitCatalogLists();
 
   if (updateUrl && location.hash !== `#${panel}`) history.pushState(null, '', `#${panel}`);
 }
@@ -185,6 +197,7 @@ function renderRecommendation(stops: StoryStop[]) {
   const resume = get('mobile-resume');
   resume.hidden = !next;
   get('mobile-next-title').textContent = next?.titleName ?? '';
+  fitCatalogLists();
   if (!next) {
     get('recommendation').innerHTML = '<p class="font-semibold text-stone-900">You’re caught up.</p>';
     return;
@@ -489,6 +502,8 @@ function runSearch() {
       <h3 class="my-2 text-xs font-semibold text-stone-600">${name}</h3>
       <ul class="divide-y divide-stone-200">${items.map(item => `<li><button type="button" data-${item.type}="${escape(item.id)}" class="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-left text-sm font-semibold hover:text-amber-900">${escape(item.name)}<span class="text-xs font-normal text-stone-600">${escape(item.meta)}</span></button></li>`).join('')}</ul>
     </section>`).join('') || '<p class="text-sm text-stone-600">No results found.</p>';
+  get('search-items').scrollTop = 0;
+  requestAnimationFrame(fitCatalogLists);
 }
 
 document.addEventListener('click', event => {
@@ -502,6 +517,7 @@ document.addEventListener('click', event => {
   } else if (order) {
     activeOrder = order;
     renderRows();
+    get('timeline-scroll').scrollTop = 0;
     target.focus();
   } else if (bridge) {
     selectArc(bridge, bridgeEvent);
@@ -549,6 +565,7 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('hashchange', setPanelFromHash);
 window.addEventListener('popstate', setPanelFromHash);
+window.addEventListener('resize', fitCatalogLists);
 
 setPanelFromHash();
 spoilerControls();
@@ -561,4 +578,3 @@ requestAnimationFrame(() => setTimeout(() => {
     selectArc(selection.arc, event && event.arcs.includes(selection.arc) ? event.id : arcs.get(selection.arc)?.steps[0].event);
   } else void refreshPath();
 }, 0));
-import { compareStoryEvents } from '../data/catalog/coverage';

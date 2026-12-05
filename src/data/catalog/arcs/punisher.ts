@@ -4,6 +4,11 @@ import type { ArcExpansion } from "../arc.ts";
 export const punisher: ArcExpansion = {
   id: "punisher", name: "The Punisher and Frank Castle",
   description: "Follow Frank Castle through the conspiracy behind his family’s deaths and his later return.",
+  sharedSteps: [
+    { title: "daredevil-2", short: "Daredevil S2", event: "daredevil-2-opening", reason: "See Frank Castle’s introduction." },
+    { title: "born-again-2", short: "Born Again S2", event: "born-again-2-opening", reason: "Watch the season that precedes the special." },
+  ],
+  watchOrder: ["daredevil-2", "punisher-1", "punisher-2", "born-again-2", "punisher-one-last-kill"],
   chapters: [
     {
       id: "punisher-1", title: "The Punisher · Season 1", released: "2017-11-17",

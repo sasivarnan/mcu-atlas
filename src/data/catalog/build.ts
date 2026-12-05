@@ -80,7 +80,7 @@ export function buildCatalog(founding: CatalogContent, expansions: ArcExpansion[
   for (const expansion of expansions) {
     for (const chapter of expansion.chapters) registerChapter(content, charactersById, expansion.id, chapter);
     const existing = content.arcs.find(arc => arc.id === expansion.id);
-    const steps = [...(existing?.steps ?? []), ...expansion.chapters.map(chapter => ({
+    const steps = [...(existing?.steps ?? []), ...(expansion.sharedSteps ?? []), ...expansion.chapters.map(chapter => ({
       title: chapter.id, short: chapter.short, event: openingEventId(chapter.id), reason: chapter.reason ?? chapter.summary,
     }))];
     const byTitle = new Map(steps.map(step => [step.title, step]));
@@ -94,6 +94,15 @@ export function buildCatalog(founding: CatalogContent, expansions: ArcExpansion[
     if (existing) Object.assign(existing, arc);
     else content.arcs.push(arc);
   }
+  const watchArcsByEvent = new Map<string, string[]>();
+  for (const arc of content.arcs) {
+    for (const step of arc.steps) {
+      const watchArcs = watchArcsByEvent.get(step.event) ?? [];
+      watchArcs.push(arc.id);
+      watchArcsByEvent.set(step.event, watchArcs);
+    }
+  }
+  content.events = content.events.map(event => ({ ...event, arcs: [...new Set([...event.arcs, ...(watchArcsByEvent.get(event.id) ?? [])])] }));
   content.titles.sort((first, second) => first.releaseDate.localeCompare(second.releaseDate) || first.name.localeCompare(second.name));
   return { ...content, version };
 }

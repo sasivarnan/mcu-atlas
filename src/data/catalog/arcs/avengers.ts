@@ -4,7 +4,12 @@ import type { ArcExpansion } from "../arc.ts";
 export const avengers: ArcExpansion = {
   id: "avengers", name: "The Avengers",
   description: "Follow the team’s formation, its fracture, and the path from Steve Rogers to Sam Wilson.",
-  watchOrder: ["first-avenger", "winter-soldier", "civil-war", "infinity-war", "endgame", "falcon", "brave"],
+  sharedSteps: [
+    { title: "avengers", short: "The Avengers", event: "new-york", reason: "See the original team come together." },
+    { title: "age-of-ultron", short: "Age of Ultron", event: "ultron-emerges", reason: "See the conflict in Sokovia that leads into Civil War." },
+    { title: "doomsday", short: "Doomsday", event: "crossover", reason: "The studio has announced the Avengers for the crossover." },
+  ],
+  watchOrder: ["first-avenger", "avengers", "winter-soldier", "age-of-ultron", "civil-war", "infinity-war", "endgame", "falcon", "brave", "doomsday"],
   chapters: [
     {
       id: "first-avenger", title: "Captain America: The First Avenger", released: "2011-07-22",

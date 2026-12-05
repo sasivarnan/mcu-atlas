@@ -66,8 +66,8 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
                 <button class="order-button" type="button" data-order="release" aria-pressed="false">Release order</button>
               </div>
             </div>
-            <div class="overflow-hidden rounded-lg border border-stone-200 bg-white">
-              <div class="grid grid-cols-[5.1rem_minmax(0,1fr)] gap-3 border-b border-stone-200 bg-stone-100 px-3 py-2.5 text-xs font-semibold text-stone-600 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,0.88fr)] sm:px-4" aria-hidden="true">
+            <div id="timeline-scroll" class="catalog-scroll rounded-lg border border-stone-200 bg-white" data-catalog-scroll role="region" aria-labelledby="timeline-title" tabindex="0">
+              <div class="sticky top-0 z-1 grid grid-cols-[5.1rem_minmax(0,1fr)_1rem] gap-3 border-b border-stone-200 bg-stone-100 px-3 py-2.5 text-xs font-semibold text-stone-600 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,0.88fr)_1rem] sm:px-4" aria-hidden="true">
                 <span id="order-label">Story era</span><span>Event</span><span class="hidden sm:inline">Title</span>
               </div>
               <ul id="timeline-rows" class="divide-y divide-stone-200">
@@ -88,7 +88,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
 
           <section id="characters" data-panel="characters" aria-labelledby="characters-title" hidden class="scroll-mt-5">
             <h2 id="characters-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Characters</h2>
-            <div class="mt-4 grid gap-2.5 sm:grid-cols-2">
+            <div class="catalog-scroll mt-4 grid gap-2.5 sm:grid-cols-2" data-catalog-scroll role="region" aria-labelledby="characters-title" tabindex="0">
               {catalog.characters.map(character => <button type="button" data-character={character.id} aria-pressed="false" class="character-card flex min-h-16 items-center gap-3 rounded-lg border border-stone-200 bg-white p-3 text-left hover:border-stone-400">
                 <span class="grid size-9 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-bold text-stone-700">{character.initials}</span>
                 <span class="min-w-0">
@@ -102,7 +102,8 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
           <section id="watchlist" data-panel="watchlist" aria-labelledby="watchlist-title" hidden class="scroll-mt-5">
             <h2 id="watchlist-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Watchlist</h2>
             <p id="watch-progress" class="mt-1 text-sm text-stone-600">0 of {totalTitles} released titles watched</p>
-            <ul class="mt-4 divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white">
+            <div class="catalog-scroll mt-4 rounded-lg border border-stone-200 bg-white" data-catalog-scroll role="region" aria-labelledby="watchlist-title" tabindex="0">
+            <ul class="divide-y divide-stone-200">
               {catalog.titles.map(title => {
                 const episodes = episodesByTitle.get(title.id);
                 return <li data-title-row={title.id}>
@@ -127,6 +128,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
                 </li>;
               })}
             </ul>
+            </div>
           </section>
 
           <section id="search-results" data-panel="search-results" aria-labelledby="search-title" hidden class="scroll-mt-5">
@@ -134,7 +136,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
               <h2 id="search-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Search results</h2>
               <button id="clear-search" type="button" class="min-h-10 rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold">Clear</button>
             </div>
-            <div id="search-items" class="mt-4"></div>
+            <div id="search-items" class="catalog-scroll mt-4" data-catalog-scroll role="region" aria-labelledby="search-title" tabindex="0"></div>
           </section>
         </div>
 

@@ -11,6 +11,7 @@ import { avengers } from "./catalog/arcs/avengers.ts";
 import { cloakDagger } from "./catalog/arcs/cloak-dagger.ts";
 import { daredevil } from "./catalog/arcs/daredevil.ts";
 import { defenders } from "./catalog/arcs/defenders.ts";
+import { doomsdayPrelude, doomsdayPreludeConnections, doomsdayPreludeEvents, preludeSources } from "./catalog/arcs/doomsday-prelude.ts";
 import { eternals } from "./catalog/arcs/eternals.ts";
 import { friendlySpiderMan } from "./catalog/arcs/friendly-spider-man.ts";
 import { guardians } from "./catalog/arcs/guardians.ts";
@@ -51,12 +52,13 @@ export const catalog = buildCatalog(
   {
     ...originalCatalog,
     titles: foundingTitles,
-    events: [...originalCatalog.events, ...milestones],
-    narratives: [...originalCatalog.narratives, ...addedConnections],
+    sources: { ...originalCatalog.sources, ...preludeSources },
+    events: [...originalCatalog.events, ...milestones, ...doomsdayPreludeEvents],
+    narratives: [...originalCatalog.narratives, ...addedConnections, ...doomsdayPreludeConnections],
   },
   [
     agentCarter, agentsOfShield, asgard, avengersEditions, avengersFuture,
-    avengers, cloakDagger, daredevil, defenders, eternals,
+    avengers, cloakDagger, daredevil, defenders, doomsdayPrelude, eternals,
     friendlySpiderMan, guardians, hawkeye, hulk, inhumans,
     ironFist, ironMan, ironheart, jessicaJones, lukeCage,
     marvels, midnight, punisher, quantum, runaways,
@@ -64,7 +66,7 @@ export const catalog = buildCatalog(
     tenRings, wakanda, whatIf, wonderMan, xmenAnimation,
     xmen,
   ],
-  4,
+  5,
 );
 
 export const { sources } = catalog;

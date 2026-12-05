@@ -15,13 +15,14 @@ export const mcuTimeline = [
   'punisher-one-last-kill', 'visionquest',
 ] as const;
 
-export const additionalMcuReleases = ['brand-new-day', 'endgame-encore'] as const;
+export const additionalMcuReleases = ['brand-new-day', 'endgame-encore', 'brand-new-day-extended'] as const;
 export const announcedMcuFilms = ['doomsday', 'secret-wars'] as const;
 import type { Event } from './types.ts';
 
 
 const storyRanks = new Map<string, number>([...mcuTimeline, 'brand-new-day'].map((title, index) => [title, index]));
 storyRanks.set('endgame-encore', storyRanks.get('endgame')! + 0.5);
+storyRanks.set('brand-new-day-extended', storyRanks.get('brand-new-day')! + 0.5);
 const announced = new Set<string>(announcedMcuFilms);
 
 function storyRank(event: Event) {

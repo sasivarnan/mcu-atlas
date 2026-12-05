@@ -4,6 +4,10 @@ import type { ArcExpansion } from "../arc.ts";
 export const daredevil: ArcExpansion = {
   id: "daredevil", name: "Daredevil and Kingpin",
   description: "Follow Matt Murdock’s cases in Hell’s Kitchen from the original series through Born Again.",
+  sharedSteps: [
+    { title: "defenders", short: "The Defenders", event: "defenders-opening", reason: "Follow Matt into the team’s fight with the Hand." },
+  ],
+  watchOrder: ["daredevil-1", "daredevil-2", "defenders", "daredevil-3", "born-again-1", "born-again-2"],
   chapters: [
     {
       id: "daredevil-1", title: "Daredevil · Season 1", released: "2015-04-10",

@@ -42,8 +42,11 @@ const innerRing = rings.querySelector<SVGEllipseElement>('#graph-ring-1')!;
 const outerRing = rings.querySelector<SVGEllipseElement>('#graph-ring-2')!;
 const wideInspector = window.matchMedia('(min-width: 64rem)');
 const canHover = window.matchMedia('(hover: hover)');
-const highlightMap = createMapMotion(element('crossover-diagram'));
 const mapPanel = element('crossover-panel');
+const crossoverViews = [...mapPanel.querySelectorAll<HTMLElement>('[data-crossover-view]')];
+const crossoverChoices = [...mapPanel.querySelectorAll<HTMLButtonElement>('[data-crossover-title]')];
+const crossoverSelect = element<HTMLSelectElement>('crossover-title-select');
+const crossoverMotion = new WeakMap<HTMLElement, ReturnType<typeof createMapMotion>>();
 const catalogPanel = element('catalog-panel');
 const viewButtons = document.querySelectorAll<HTMLButtonElement>('[data-graph-view]');
 
@@ -54,6 +57,7 @@ let selectedKey: string | undefined;
 let graph: cytoscape.Core | undefined;
 let catalogLoad: Promise<void> | undefined;
 let view: 'map' | 'catalog' = 'catalog';
+let activeCrossover = crossoverViews[0]?.dataset.crossoverView;
 let preserveViewport = false;
 let hoveredNodeKey: string | undefined;
 let hoveredMapKey: string | undefined;
@@ -251,8 +255,36 @@ function clearGraphFocus() {
   updateGraphHighlights();
 }
 
+function highlightMap(key?: string, replay = false) {
+  if (view !== 'map') return;
+  const diagram = crossoverViews.find(panel => !panel.hidden)?.querySelector<HTMLElement>('[data-crossover-diagram]');
+  if (!diagram) return;
+  let highlight = crossoverMotion.get(diagram);
+  if (!highlight) {
+    highlight = createMapMotion(diagram);
+    crossoverMotion.set(diagram, highlight);
+  }
+  highlight(key, replay);
+}
+
 function previewMapFocus() {
   highlightMap(hoveredMapKey ?? focusedMapKey ?? selectedKey);
+}
+
+function selectCrossover(title: string) {
+  if (!crossoverViews.some(panel => panel.dataset.crossoverView === title)) return;
+  activeCrossover = title;
+  crossoverSelect.value = title;
+  for (const panel of crossoverViews) panel.hidden = panel.dataset.crossoverView !== title;
+  for (const button of crossoverChoices) button.setAttribute('aria-pressed', String(button.dataset.crossoverTitle === title));
+  hoveredMapKey = undefined;
+  focusedMapKey = undefined;
+  if (view === 'map') {
+    const url = new URL(location.href);
+    url.searchParams.set('shared', title);
+    history.replaceState(null, '', url);
+    previewMapFocus();
+  }
 }
 
 async function showCatalog() {
@@ -273,15 +305,20 @@ function setView(next: 'map' | 'catalog') {
   filter.hidden = !isCatalog;
   for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.graphView === view));
   const url = new URL(location.href);
-  if (isCatalog) url.searchParams.delete('view');
-  else url.searchParams.set('view', 'map');
+  if (isCatalog) {
+    url.searchParams.delete('view');
+    url.searchParams.delete('shared');
+  } else {
+    url.searchParams.set('view', 'map');
+    if (activeCrossover) url.searchParams.set('shared', activeCrossover);
+  }
   history.replaceState(null, '', url);
   if (isCatalog) {
     if (selectedKey) {
       renderFocusConnections();
       void frameSelectedNode();
     } else void showCatalog();
-  }
+  } else previewMapFocus();
   if (!searchResults.hidden) renderSearchResults();
 }
 
@@ -789,6 +826,7 @@ document.addEventListener('click', event => {
     if (!details && event.detail === 0) void showCatalog().then(() => focusDetails.focus({ preventScroll: true }));
   }
   if (target?.dataset.graphView === 'map' || target?.dataset.graphView === 'catalog') setView(target.dataset.graphView);
+  if (target?.dataset.crossoverTitle) selectCrossover(target.dataset.crossoverTitle);
   if (target?.id === 'locate-node') void locateSelectedNode();
   if (target === focusDetails && selectedKey) selectNode(selectedKey, focusDetails, { details: true });
   if (target?.id === 'graph-clear-focus') {
@@ -833,8 +871,8 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !graphDetails.dialog.open && event.target !== searchField) clearGraphFocus();
 });
 
-for (const pin of mapPanel.querySelectorAll<HTMLButtonElement>('[data-map-node], [data-map-focus]')) {
-  const key = pin.dataset.mapNode ?? pin.dataset.mapFocus;
+for (const pin of mapPanel.querySelectorAll<HTMLButtonElement>('[data-map-node]')) {
+  const key = pin.dataset.mapNode;
   pin.addEventListener('pointerenter', event => {
     if (event.pointerType === 'touch') return;
     hoveredMapKey = key;
@@ -858,6 +896,7 @@ searchField.addEventListener('input', () => {
   renderSearchResults();
   updateGraphHighlights();
 });
+crossoverSelect.addEventListener('change', () => selectCrossover(crossoverSelect.value));
 searchField.addEventListener('focus', renderSearchResults);
 searchField.addEventListener('keydown', event => {
   if (event.key === 'Escape') searchResults.hidden = true;
@@ -906,6 +945,8 @@ async function confirmLiveGraph() {
 
 updateSpoilerState();
 const params = new URL(location.href).searchParams;
+const sharedTitle = params.get('shared');
+if (sharedTitle) selectCrossover(sharedTitle);
 if (params.get('view') === 'map') setView('map');
 const linked = params.get('node');
 if (linked) selectNode(sharedKeys.get(linked) ?? linked, undefined, { previousDepth: params.get('depth') === '2' ? 2 : 1 });

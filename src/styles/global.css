@@ -219,6 +219,15 @@ html:has(.detail-dialog[open]) {
   @apply bg-white text-stone-950 shadow-xs ring-1 ring-stone-950/5;
 }
 
+.catalog-scroll {
+  max-block-size: var(--catalog-list-height, max(13rem, calc(100dvh - 17rem)));
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-block: .25rem;
+}
+
+#timeline-scroll { scroll-padding-block-start: 2.5rem; }
+
 .crossover-field {
   container-type: inline-size;
   background-color: var(--color-slate-950);
@@ -232,8 +241,23 @@ html:has(.detail-dialog[open]) {
 .crossover-diagram {
   position: relative;
   width: min(100%, 68rem);
-  aspect-ratio: 920 / 474;
+  height: clamp(var(--diagram-min-height), calc(100dvh - 21.5rem), var(--diagram-height));
   margin-inline: auto;
+}
+
+.crossover-view {
+  max-height: var(--graph-map-height);
+  overflow: auto;
+}
+
+.crossover-index {
+  max-height: max(17rem, calc(100dvh - 20.25rem));
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.crossover-choice[aria-pressed="true"] {
+  @apply bg-amber-50 text-amber-950;
 }
 
 .crossover-lines {
@@ -243,8 +267,6 @@ html:has(.detail-dialog[open]) {
   height: 100%;
   pointer-events: none;
 }
-
-.crossover-lines-compact { display: none; }
 
 .map-amber { --map-color: var(--color-amber-300); }
 .map-sky { --map-color: var(--color-sky-300); }
@@ -272,10 +294,10 @@ html:has(.detail-dialog[open]) {
 }
 
 .map-pin {
-  @apply absolute z-1 inline-flex min-h-11 max-w-[23%] -translate-1/2 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm leading-tight font-semibold;
+  @apply absolute z-1 inline-flex min-h-11 max-w-[43%] -translate-1/2 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm leading-tight font-semibold;
   width: max-content;
-  left: var(--wide-x);
-  top: var(--wide-y);
+  left: var(--pin-x);
+  top: var(--pin-y);
 }
 
 .map-pin:focus-visible { outline-color: var(--color-amber-300); }
@@ -291,9 +313,6 @@ html:has(.detail-dialog[open]) {
 
 .map-title {
   @apply border-slate-600 bg-slate-900 text-slate-50 shadow-md hover:bg-slate-800;
-}
-
-.map-title-shared {
   border-color: color-mix(in oklab, var(--map-color) 67%, var(--color-slate-900));
   background-color: color-mix(in oklab, var(--map-color) 12%, var(--color-slate-950));
 }
@@ -304,10 +323,6 @@ html:has(.detail-dialog[open]) {
 
 .map-title .map-pin-mark {
   @apply rotate-45 rounded-xs;
-  background-color: var(--map-color);
-}
-
-.map-title-shared .map-pin-mark {
   border: 1px solid var(--map-color);
   background-color: transparent;
 }
@@ -322,12 +337,6 @@ html:has(.detail-dialog[open]) {
 }
 
 @container (max-width: 38rem) {
-  .crossover-diagram { width: min(100%, 29rem); aspect-ratio: 360 / 550; }
-  .crossover-lines-wide { display: none; }
-  .crossover-lines-compact { display: block; }
-  .map-pin {
-    @apply max-w-[31%] gap-1.5 px-2 text-xs;
-    left: var(--compact-x);
-    top: var(--compact-y);
-  }
+  .crossover-diagram { width: min(100%, 29rem); }
+  .map-pin { @apply gap-1.5 px-2 text-xs; }
 }

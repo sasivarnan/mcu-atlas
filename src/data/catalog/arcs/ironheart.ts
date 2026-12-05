@@ -4,6 +4,10 @@ import type { ArcExpansion } from "../arc.ts";
 export const ironheart: ArcExpansion = {
   id: "ironheart", name: "Ironheart and the Hood",
   description: "Follow Riri Williams as she returns to Chicago and faces an adversary with unfamiliar powers.",
+  sharedSteps: [
+    { title: "wakanda", short: "Wakanda Forever", event: "talokan", reason: "Meet Riri Williams in her first MCU film before the series follows her to Chicago." },
+  ],
+  watchOrder: ["wakanda", "ironheart"],
   chapters: [
     {
       id: "ironheart", title: "Ironheart", released: "2025-06-24",

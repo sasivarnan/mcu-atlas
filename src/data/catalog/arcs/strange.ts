@@ -4,6 +4,11 @@ import type { ArcExpansion } from "../arc.ts";
 export const strange: ArcExpansion = {
   id: "strange", name: "Doctor Strange and the Mystic Arts",
   description: "Follow Stephen Strange from Kamar-Taj to his encounter with the multiverse.",
+  sharedSteps: [
+    { title: "no-way-home", short: "No Way Home", event: "no-way-home-opening", reason: "See what happens when Peter asks Strange for help." },
+    { title: "multiverse-madness", short: "Multiverse of Madness", event: "strange-multiverse", reason: "Follow Strange and Wong into the next multiverse story." },
+  ],
+  watchOrder: ["doctor-strange", "no-way-home", "multiverse-madness"],
   chapters: [
     {
       id: "doctor-strange", title: "Doctor Strange", released: "2016-11-04",

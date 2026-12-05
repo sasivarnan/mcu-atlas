@@ -119,6 +119,7 @@ const characters: Character[] = [
   { id: 'loki', name: 'Loki', subtitle: '2012 variant', initials: 'L', title: 'loki1', arcs: ['loki'], source: 'loki' },
   { id: 'loki-original', name: 'Loki', subtitle: 'Main timeline', initials: 'L', title: 'avengers', arcs: ['loki', 'avengers'], source: 'avengers' },
   { id: 'mobius', name: 'Mobius', subtitle: 'Time Variance Authority', initials: 'M', title: 'loki1', arcs: ['loki'], source: 'loki' },
+  { id: 'casey', name: 'Casey', subtitle: 'Time Variance Authority', initials: 'C', title: 'loki1', arcs: ['loki'], source: 'crossover' },
   { id: 'xavier', name: 'Charles Xavier', subtitle: 'Professor X', initials: 'CX', title: 'xmen', arcs: ['xmen'], source: 'xmen' },
   { id: 'magneto', name: 'Erik Lehnsherr', subtitle: 'Magneto', initials: 'EL', title: 'xmen', arcs: ['xmen'], source: 'xmen' },
   { id: 'wolverine', name: 'Logan', subtitle: 'Wolverine', initials: 'W', title: 'days', arcs: ['xmen'], source: 'days' },

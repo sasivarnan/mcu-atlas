@@ -1,4 +1,4 @@
-import type { Source, Title } from './types.ts';
+import type { Source, Step, Title } from './types.ts';
 
 export type CharacterCredit = string | { id: string; name: string; role: string };
 
@@ -26,6 +26,7 @@ export type ArcExpansion = {
   name: string;
   description: string;
   chapters: Chapter[];
+  sharedSteps?: Step[];
   watchOrder?: string[];
 };
 
