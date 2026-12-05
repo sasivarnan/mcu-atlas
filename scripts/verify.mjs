@@ -30,6 +30,11 @@ assert(worker);
 assert(home.includes('href="/graph/"'));
 assert(home.includes('alt=""') && home.includes('src="/favicon.svg"'));
 assert(graph.includes('aria-current="page">Graph'));
+assert(graph.includes('id="graph-canvas"') && graph.includes('<svg id="graph-preview"'));
+assert(graph.includes('<dialog id="graph-details"') && home.includes('<dialog id="atlas-details"'));
+assert(home.includes('<title>MCU atlas · Story tracker</title>'));
+assert(home.includes('https://sasivarnan.com') && graph.includes('https://sasivarnan.com'));
+assert(!graph.includes('id="graph-nodes"') && !graph.includes('id="graph-edges"'));
 const nodes = [...graph.matchAll(/data-graph-node="([^"]+)"/g)].map(match => match[1]);
 const edges = [...graph.matchAll(/data-graph-edge="([^"]+)"/g)].map(match => match[1].replaceAll('&gt;', '>'));
 
@@ -106,7 +111,7 @@ rememberWatch('endgame', false);
 assert.deepEqual([...watchedList(['avengers', 'endgame'], ['endgame'])], ['avengers']);
 assert.deepEqual([...watchedList(['avengers', 'endgame'], ['endgame', 'avengers'])], ['avengers']);
 
-const snapshot = Database.open(resolve('examples/continuity.rl'), { readOnly: true }).connect();
+const snapshot = Database.open(resolve('examples/mcu-atlas.rl'), { readOnly: true }).connect();
 assert.equal(Number(snapshot.query('MATCH (n) RETURN count(n) AS n').single().n), nodes.length + 1);
 assert.equal(Number(snapshot.query('MATCH ()-[r]->() RETURN count(r) AS n').single().n), edges.length);
 assert.equal(Number(snapshot.query('MATCH (:Viewer) RETURN count(*) AS n').single().n), 0);

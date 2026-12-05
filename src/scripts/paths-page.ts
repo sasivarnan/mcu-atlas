@@ -107,9 +107,9 @@ function renderRoute(route: StoryRoute, options: StoryRoute[]) {
   }
   output.replaceChildren(header, list);
   if (options.length > 1) {
-    const choice = tag('details', 'mt-4 border-t border-stone-200 pt-2');
+    const choice = tag('details', 'disclosure mt-4');
     choice.open = route !== options[0];
-    choice.append(tag('summary', 'min-h-10 py-2 text-sm font-semibold', `Compare ${options.length} paths`));
+    choice.append(tag('summary', '', `Compare ${options.length} paths`));
     for (const [index, option] of options.entries()) {
       const description = option.nodes.slice(1, -1).map(node => label(nodeKey(node.kind, node.id))).join(' → ');
       const button = tag('button', 'mb-1 block min-h-10 w-full rounded-md border border-stone-200 px-3 py-2 text-left text-sm hover:bg-stone-100',

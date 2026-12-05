@@ -1,4 +1,5 @@
 import { catalog } from '../data/catalog';
+import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
 import { changedWatch, readPreference, rememberWatch, savePreference, saveWatchedList, watchedList, watchIntent } from './watch-state';
 import type { Character, Event } from '../data/catalog';
@@ -15,6 +16,7 @@ const characters = new Map(catalog.characters.map(character => [character.id, ch
 const titles = new Map(catalog.titles.map(title => [title.id, title]));
 const arcs = new Map(catalog.arcs.map(arc => [arc.id, arc]));
 const search = get<HTMLInputElement>('search');
+const storyDetails = bindDetailDialog('atlas-details');
 const mobile = matchMedia('(max-width: 1023px)');
 const spoilerKey = 'continuity:spoilers';
 const selectionKey = 'continuity:selection';
@@ -289,15 +291,11 @@ function selectArc(id: string, initialEvent?: string) {
   void refreshPath();
 }
 
-function focusEvidenceOnMobile() {
-  if (mobile.matches) get('evidence').scrollIntoView({ block: 'start', behavior: 'instant' });
-}
-
 function clearCharacterSelection() {
   for (const button of all('[data-character]')) button.setAttribute('aria-pressed', 'false');
 }
 
-function selectEvent(id: string, scroll = false) {
+function selectEvent(id: string, trigger: HTMLElement) {
   const event = events.get(id);
   if (!event) return;
 
@@ -309,7 +307,7 @@ function selectEvent(id: string, scroll = false) {
   else renderPath(activeStops ?? arcs.get(activeArc)!.steps);
   savePreference(selectionKey, { arc: activeArc, event: activeEvent });
   void renderEvidence();
-  if (scroll) focusEvidenceOnMobile();
+  storyDetails.open(trigger);
 }
 
 function linkSource(label: string, url: string) {
@@ -329,10 +327,12 @@ function showEventEvidence(event: Event, evidence?: EventEvidence) {
     ${hidden ? `
       <button type="button" data-watch="${escape(title.id)}" aria-pressed="false" class="mt-2 min-h-9 rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold hover:border-amber-700">Mark watched</button>` : `
       ${linkSource(evidence?.sourceLabel ?? source.label, evidence?.sourceUrl ?? source.url)}
-      <details ${expanded ? 'open' : ''}>
-        <summary class="min-h-9 py-2 text-xs font-semibold text-stone-600 hover:text-stone-950">Scene details</summary>
-        <p class="text-xs font-medium text-stone-600">${escape(evidence?.scene ?? event.scene)}</p>
-        <p class="mt-1 text-sm leading-relaxed text-stone-700">${escape(evidence?.detail ?? event.detail)}</p>
+      <details class="disclosure mt-2" ${expanded ? 'open' : ''}>
+        <summary>Scene details</summary>
+        <div class="disclosure-body">
+          <p class="text-xs font-medium text-stone-600">${escape(evidence?.scene ?? event.scene)}</p>
+          <p class="mt-1">${escape(evidence?.detail ?? event.detail)}</p>
+        </div>
       </details>`}`;
 }
 
@@ -347,7 +347,7 @@ async function renderEvidence() {
     const result = await queryGraph<EventEvidence>({ type: 'event', id: event.id });
     if (request === evidenceRequest) showEventEvidence(event, result);
   } catch {
-    // The pre-rendered evidence stays readable if the graph is unavailable.
+    return;
   }
 }
 
@@ -363,8 +363,8 @@ function showCharacterEvidence(character: Character, evidence?: CharacterEvidenc
   panel.innerHTML = `
     <h3 class="font-bold tracking-tight">${escape(character.name)}</h3>
     ${linkSource(evidence?.sourceLabel ?? source.label, evidence?.sourceUrl ?? source.url)}
-    ${related.length ? `<details ${expanded ? 'open' : ''}>
-      <summary class="min-h-9 py-2 text-xs font-semibold text-stone-600 hover:text-stone-950">Related events</summary>
+    ${related.length ? `<details class="disclosure mt-2" ${expanded ? 'open' : ''}>
+      <summary>Related events</summary>
       <ul class="divide-y divide-stone-200">
         ${related.map(event => `<li><button type="button" data-event-link="${escape(event.id)}" class="flex min-h-10 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-stone-700 hover:text-amber-900">${escape(currentEventName(event))}<span aria-hidden="true">›</span></button></li>`).join('')}
       </ul>
@@ -380,11 +380,11 @@ async function refreshCharacter(id: string) {
     const result = await queryGraph<CharacterEvidence>({ type: 'character', id });
     if (request === evidenceRequest) showCharacterEvidence(character, result);
   } catch {
-    // Keep the static source visible.
+    return;
   }
 }
 
-function selectCharacter(id: string) {
+function selectCharacter(id: string, trigger: HTMLElement) {
   const character = characters.get(id);
   if (!character) return;
   activeCharacter = id;
@@ -396,7 +396,7 @@ function selectCharacter(id: string) {
   else renderPath(activeStops ?? arcs.get(activeArc)!.steps);
   renderRows();
   void refreshCharacter(id);
-  focusEvidenceOnMobile();
+  storyDetails.open(trigger);
 }
 
 async function applyWatchIntent(id: string, next: boolean) {
@@ -485,14 +485,14 @@ document.addEventListener('click', event => {
     target.focus();
   } else if (bridge) {
     selectArc(bridge, bridgeEvent);
-    focusEvidenceOnMobile();
+    if (bridgeEvent) storyDetails.open(target);
   } else if (eventLink) {
-    selectEvent(eventLink, !target.closest('#evidence'));
+    selectEvent(eventLink, target);
   } else if (watch) {
     void toggleWatched(watch);
   } else if (character || characterResult) {
     if (characterResult) showPanel('characters');
-    selectCharacter((character ?? characterResult)!);
+    selectCharacter((character ?? characterResult)!, target);
   } else if (titleResult) {
     showPanel('watchlist');
     all('[data-title-row]').find(row => row.dataset.titleRow === titleResult)?.scrollIntoView({ block: 'center' });
