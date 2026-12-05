@@ -103,7 +103,22 @@ html:has(.detail-dialog[open]) {
 
 .graph-workspace {
   height: var(--graph-map-height);
+}
+
+:is(.graph-workspace, .path-workspace) {
   background-image: radial-gradient(ellipse at center, var(--color-slate-900), transparent 82%);
+}
+
+.path-disclosure {
+  @apply border-slate-700;
+}
+
+.path-disclosure > summary {
+  @apply text-slate-200 hover:text-white;
+}
+
+.path-disclosure > summary::after {
+  @apply border-slate-600 text-slate-300;
 }
 
 .graph-inspector {

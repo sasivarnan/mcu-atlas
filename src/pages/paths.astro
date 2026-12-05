@@ -1,15 +1,13 @@
 ---
-import Brand from '../components/Brand.astro';
-import Footer from '../components/Footer.astro';
-import GraphTools from '../components/GraphTools.astro';
-import SpoilerToggle from '../components/SpoilerToggle.astro';
+import GraphWorkspace from '../components/GraphWorkspace.astro';
+import Icon from '../components/Icon.astro';
 import { catalog } from '../data/catalog';
 import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey } from '../data/graph';
 import { storyRouteQuery } from '../scripts/queries';
-import '../styles/global.css';
 
 const nodes = catalogNodes(projectCatalog(catalog).records);
 const routeKinds = ['Title', 'Character', 'Event'] as const;
+const endpoints = [{ id: 'from', label: 'From' }, { id: 'to', label: 'To' }] as const;
 const empty = new Set<string>();
 const examples = [
   { label: 'First Steps → Doomsday', from: 'Title:first-steps', to: 'Title:doomsday' },
@@ -17,74 +15,63 @@ const examples = [
   { label: 'Yelena → Doomsday', from: 'Character:yelena', to: 'Title:doomsday' },
 ];
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Use Relate to find a spoiler-aware path between MCU films, characters and events." />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Find a path · MCU atlas</title>
-  </head>
-  <body class="min-h-screen">
-    <a class="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3" href="#paths">Skip to content</a>
-    <header class="border-b border-stone-200 bg-white">
-      <div class="mx-auto flex max-w-360 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-7 lg:flex-nowrap lg:gap-x-7 lg:py-3.5 xl:px-10">
-        <Brand />
-        <nav class="order-3 flex w-full gap-1 border-t border-stone-100 pt-2 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
-          <a class="nav-tab" href="/#timeline">Timeline</a>
-          <a class="nav-tab" href="/#characters">Characters</a>
-          <a class="nav-tab" href="/#watchlist">Watchlist</a>
-          <a class="nav-tab" href="/graph/" aria-current="location">Graph</a>
-        </nav>
-        <div class="ml-auto"><SpoilerToggle /></div>
+<GraphWorkspace title="Find a path" description="Use Relate to find a spoiler-aware path between MCU films, characters and events." current="path">
+  <span slot="summary">Connect two titles, characters, or events.</span>
+
+  <div id="paths" class="grid lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <form id="path-form" aria-labelledby="path-form-title" class="min-w-0 border-b border-stone-200 p-4 sm:p-5 lg:col-start-2 lg:row-start-1 lg:border-b-0 lg:border-l">
+      <h2 id="path-form-title" class="text-base font-bold tracking-tight">Endpoints</h2>
+      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+        {endpoints.map(({ id, label }) => (
+          <label class="min-w-0">
+            <span class="mb-1.5 block text-sm font-semibold">{label}</span>
+            <div class="relative">
+              <select id={id} required class="min-h-11 w-full cursor-pointer appearance-none rounded-md border border-stone-300 bg-white pr-8 pl-2.5 text-sm">
+                {routeKinds.map(kind => (
+                  <optgroup label={kinds[kind].plural}>
+                    {nodes.filter(node => node.kind === kind).map(node => {
+                      const key = nodeKey(node.kind, node.id);
+                      return <option value={shareKey(key)} selected={key === examples[0][id]}>{displayNode(node, true, empty)}</option>;
+                    })}
+                  </optgroup>
+                ))}
+              </select>
+              <Icon name="chevron" class="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 rotate-90 text-stone-500" />
+            </div>
+          </label>
+        ))}
       </div>
-    </header>
-
-    <main id="paths" class="mx-auto max-w-240 px-4 pt-7 pb-12 sm:px-7 sm:pt-10">
-      <h1 class="text-[clamp(2.75rem,6vw,4.75rem)] leading-none font-extrabold tracking-[-0.06em]">Find a story path.</h1>
-      <p class="mt-3 max-w-prose text-sm text-stone-600 sm:text-base">Connect two characters, events, or titles. Each step comes with a source.</p>
-      <div class="mt-4"><GraphTools current="path" /></div>
-
-      <form id="path-form" class="mt-6 rounded-lg border border-stone-200 bg-white p-4 sm:p-5">
-        <div class="grid gap-3 sm:grid-cols-2">
-          {['from', 'to'].map(field => <label class="min-w-0">
-            <span class="mb-1.5 block text-sm font-bold">{field === 'from' ? 'From' : 'To'}</span>
-            <select id={field} required class="h-11 w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm">
-              {routeKinds.map(kind => <optgroup label={kinds[kind].plural}>{nodes.filter(node => node.kind === kind).map(node => {
-                const key = nodeKey(node.kind, node.id);
-                const initial = field === 'from' ? examples[0].from : examples[0].to;
-                return <option value={shareKey(key)} selected={key === initial}>{displayNode(node, true, empty)}</option>;
-              })}</optgroup>)}
-            </select>
-          </label>)}
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button class="min-h-11 rounded-md bg-stone-950 px-4 text-sm font-semibold text-white hover:bg-stone-700" type="submit">Find path</button>
+        <button id="swap-path" class="min-h-11 rounded-md border border-stone-300 px-3 text-sm font-semibold text-stone-700 hover:border-amber-700" type="button">Swap</button>
+      </div>
+      <div class="mt-4 border-t border-stone-200 pt-3" role="group" aria-label="Example paths">
+        <p class="mb-2 text-sm font-semibold text-stone-700">Try an example</p>
+        <div class="flex flex-wrap gap-1.5 lg:flex-col lg:items-start">
+          {examples.map(example => (
+            <button type="button" data-example-from={example.from} data-example-to={example.to} class="min-h-11 rounded-md bg-stone-100 px-2.5 text-left text-sm font-semibold text-stone-800 hover:bg-amber-100">{example.label}</button>
+          ))}
         </div>
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          <button class="min-h-11 rounded-md bg-stone-950 px-4 text-sm font-semibold text-white hover:bg-stone-700" type="submit">Find path</button>
-          <button id="swap-path" class="min-h-11 rounded-md border border-stone-300 px-3 text-sm font-semibold text-stone-700 hover:border-amber-700" type="button">Swap</button>
-        </div>
-        <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-3">
-          <span class="mr-1 text-xs font-semibold text-stone-600">Try</span>
-          {examples.map(example => <button type="button" data-example-from={example.from} data-example-to={example.to} class="min-h-9 rounded-md bg-stone-100 px-2.5 text-xs font-semibold text-stone-800 hover:bg-amber-100">{example.label}</button>)}
-        </div>
-      </form>
+      </div>
+    </form>
 
-      <section aria-labelledby="path-result-title" class="mt-5 rounded-lg border border-stone-200 bg-white p-4 sm:p-5">
-        <h2 id="path-result-title" class="text-xl font-bold tracking-tight">Connections</h2>
-        <div id="path-result" aria-live="polite" class="mt-3 text-sm text-stone-700">
+    <section aria-labelledby="path-result-title" class="path-workspace min-w-0 rounded-b-xl bg-(--graph-surface) px-4 py-5 text-slate-100 sm:px-6 sm:py-6 lg:col-start-1 lg:row-start-1 lg:rounded-br-none">
+      <div class="mx-auto max-w-3xl">
+        <h2 id="path-result-title" tabindex="-1" class="scroll-mt-4 text-xl font-bold tracking-tight sm:text-2xl">Connections</h2>
+        <div id="path-result" aria-live="polite" class="mt-3 text-sm text-slate-200">
           <p>Loading the first path…</p>
         </div>
-      </section>
-      <details class="disclosure mt-4">
-        <summary>View Cypher</summary>
-        <pre class="overflow-auto rounded-md bg-stone-100 p-3 text-xs">{storyRouteQuery}</pre>
-      </details>
-      <Footer>
-        <a class="underline underline-offset-4" href="/updates/">Catalog updates</a>
-      </Footer>
-    </main>
+        <details class="disclosure path-disclosure mt-5">
+          <summary>View Cypher</summary>
+          <pre class="mb-3 overflow-auto rounded-md bg-slate-900 p-3 text-xs text-slate-200">{storyRouteQuery}</pre>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <Fragment slot="page-end">
     <script>
       import '../scripts/paths-page';
     </script>
-  </body>
-</html>
+  </Fragment>
+</GraphWorkspace>

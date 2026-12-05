@@ -26,7 +26,7 @@ const root = resolve('dist');
 const home = await readFile(resolve(root, 'index.html'), 'utf8');
 const graph = await readFile(resolve(root, 'graph/index.html'), 'utf8');
 const pathPage = await readFile(resolve(root, 'paths/index.html'), 'utf8');
-assert(pathPage.includes('Find a story path.'));
+assert(pathPage.includes('id="path-form"') && pathPage.includes('aria-label="Example paths"'));
 assert(!home.includes('href="/paths/"') && !home.includes('id="inspector"'));
 const timelinePanel = home.slice(home.indexOf('<section id="timeline"'), home.indexOf('<section id="characters"'));
 assert(timelinePanel.includes('id="open-watch-order"') && timelinePanel.includes('id="watch-next-title"'));
@@ -34,6 +34,9 @@ assert.equal((home.match(/<dialog /g) ?? []).length, 1);
 assert(home.includes('id="watch-order-panel"') && home.includes('id="atlas-sheet-back"'));
 assert(graph.includes('aria-label="Graph tools"') && graph.includes('href="/paths/"'));
 assert(pathPage.includes('aria-label="Graph tools"') && pathPage.includes('href="/graph/?view=map"'));
+for (const page of [graph, pathPage]) {
+  assert(page.includes('>Story graph</h1>') && page.includes('aria-label="Story graph workspace"'));
+}
 const manifest = await readdir(resolve(root, '_astro'));
 const worker = manifest.find(name => /^graph\.worker-.*\.js$/.test(name));
 assert(worker);

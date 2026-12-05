@@ -1,7 +1,8 @@
 import { catalog } from '../data/catalog';
 import type { Event } from '../data/catalog';
 import { groupEpisodes, hasWatchedTitle } from '../data/episode-progress';
-import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey } from '../data/graph';
+import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey, type Kind } from '../data/graph';
+import { graphMarkers, markerPaint } from '../data/graph-visuals';
 import { createGraphClient } from './graph-client';
 import type { StoryRoute } from './queries';
 import { changedWatch, readPreference, rememberWatch, savePreference, saveWatchedList, catalogWatchList } from './watch-state';
@@ -15,6 +16,7 @@ const byLink = new Map([...nodes.keys()].map(key => [shareKey(key), key]));
 const from = get<HTMLSelectElement>('from');
 const to = get<HTMLSelectElement>('to');
 const output = get('path-result');
+const resultHeading = get('path-result-title');
 let shield = readPreference('continuity:spoilers', true);
 let watched = catalogWatchList(titles.keys(), catalog.episodes);
 let simulation = false;
@@ -60,16 +62,32 @@ const titleEvidence: Record<Event['label'], string> = {
   'Officially announced': 'The studio announced this connection for the title.',
 };
 
-function renderRoute(route: StoryRoute, options: StoryRoute[]) {
-  const keys = keysFor(route);
-  const list = tag('ol', 'space-y-1');
-  for (const [index, step] of route.nodes.entries()) {
-    const row = tag('li', 'relative border-l border-stone-300 pl-4 pb-3 last:border-transparent last:pb-0');
-    row.append(tag('span', 'absolute top-1.5 -left-1.5 size-3 rounded-full border-2 border-white bg-amber-700'));
-    const headline = tag('a', 'font-bold text-stone-950 hover:underline', label(keys[index]));
-    headline.href = `/graph/?node=${encodeURIComponent(shareKey(keys[index]))}`;
-    row.append(headline, tag('span', 'ml-2 text-xs text-stone-600', kinds[step.kind].singular));
+const routeAction = 'inline-flex min-h-11 items-center rounded-md border border-slate-600 px-2.5 text-sm font-semibold text-slate-100 hover:border-sky-300 hover:bg-slate-800';
 
+function routeMarker(kind: Kind) {
+  const marker = graphMarkers[kind];
+  const scale = 14 / Math.max(marker.width, marker.height);
+  const symbol = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = document.createElementNS(symbol.namespaceURI!, 'path');
+  symbol.setAttribute('viewBox', '0 0 10 10');
+  symbol.setAttribute('preserveAspectRatio', 'none');
+  symbol.setAttribute('width', String(marker.width * scale));
+  symbol.setAttribute('height', String(marker.height * scale));
+  path.setAttribute('d', marker.path);
+  for (const [attribute, value] of Object.entries(markerPaint(marker))) symbol.setAttribute(attribute, String(value));
+  symbol.append(path);
+  const markerFrame = tag('span', 'absolute top-1/2 -left-9 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-slate-700 bg-slate-950');
+  markerFrame.setAttribute('aria-hidden', 'true');
+  markerFrame.append(symbol);
+  return markerFrame;
+}
+
+function renderRoute(route: StoryRoute, options: StoryRoute[], compareOpen = false) {
+  const keys = keysFor(route);
+  const list = tag('ol', 'relative space-y-2 before:absolute before:inset-y-5 before:left-[.9375rem] before:w-px before:bg-slate-600');
+  list.setAttribute('aria-label', 'Steps in the path');
+  for (const [index, step] of route.nodes.entries()) {
+    const row = tag('li', 'pl-9');
     const edge = route.edges[index - 1];
     if (edge) {
       const previous = route.nodes[index - 1];
@@ -78,31 +96,41 @@ function renderRoute(route: StoryRoute, options: StoryRoute[]) {
       const relation = edge.relation === 'PRESENTED_IN'
         ? titleEvidence[event.label]
         : 'This character is involved in the connected event.';
-      row.append(tag('p', 'mt-1 text-xs font-semibold text-amber-900', edge.status ?? event.label));
-      row.append(tag('p', 'mt-1 text-sm leading-relaxed text-stone-700', edge.note ?? relation));
+      const proof = tag('div', 'px-2.5 py-1 text-sm text-slate-300');
+      proof.append(tag('p', 'text-xs font-semibold text-amber-300', edge.status ?? event.label));
+      proof.append(tag('p', 'mt-1 leading-relaxed', edge.note ?? relation));
       if (source) {
-        const link = tag('a', 'mt-1 inline-flex min-h-9 items-center rounded-sm text-xs font-semibold text-amber-900 underline underline-offset-4', source.label);
+        const link = tag('a', 'inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-sky-200 underline underline-offset-4 hover:text-white', source.label);
         link.href = source.url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        row.append(link);
+        proof.append(link);
       }
-      if (!edge.note) row.append(tag('p', 'text-xs text-stone-500', event.scene));
+      if (!edge.note) proof.append(tag('p', 'text-xs text-slate-400', event.scene));
+      row.append(proof);
     }
+    const node = tag('a', 'relative flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-slate-50 hover:border-sky-300 hover:text-sky-200');
+    node.href = `/graph/?node=${encodeURIComponent(shareKey(keys[index]))}`;
+    node.append(
+      routeMarker(step.kind),
+      tag('span', 'min-w-0 font-bold', label(keys[index])),
+      tag('span', 'text-xs text-slate-300', kinds[step.kind].singular),
+    );
+    row.append(node);
     list.append(row);
   }
 
   const titleIds = route.nodes.flatMap(step => step.kind === 'Title' ? [step.id]
     : step.kind === 'Event' ? [events.get(step.id)!.title] : []);
   const next = titleIds.map(id => titles.get(id)!).find(title => !title.status && !hasWatchedTitle(title.id, watched, episodesByTitle));
-  const header = tag('div', 'mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-stone-200 pb-3');
-  header.append(tag('p', 'text-sm text-stone-600', `${route.edges.length} ${route.edges.length === 1 ? 'connection' : 'connections'}`));
+  const header = tag('div', 'mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-700 pb-3');
+  header.append(tag('p', 'text-sm text-slate-300', `${route.edges.length} ${route.edges.length === 1 ? 'connection' : 'connections'}`));
   if (next) {
     const watchNext = tag('div', 'flex flex-wrap items-center gap-2');
     const upcomingEpisode = episodesByTitle.get(next.id)?.find(episode => !watched.has(episode.id));
-    watchNext.append(tag('p', 'text-sm font-semibold text-stone-900', `Watch next · ${next.name}${upcomingEpisode ? ` · E${upcomingEpisode.number}` : ''}`));
+    watchNext.append(tag('p', 'text-sm font-semibold text-slate-100', `Watch next · ${next.name}${upcomingEpisode ? ` · E${upcomingEpisode.number}` : ''}`));
     if (!simulation) {
-      const mark = tag('button', 'min-h-9 rounded-md border border-stone-300 px-2 text-xs font-semibold hover:border-amber-700', 'Mark watched');
+      const mark = tag('button', routeAction, 'Mark watched');
       mark.type = 'button';
       mark.addEventListener('click', () => {
         const unit = upcomingEpisode?.id ?? next.id;
@@ -118,18 +146,18 @@ function renderRoute(route: StoryRoute, options: StoryRoute[]) {
   }
   output.replaceChildren(header, list);
   if (options.length > 1) {
-    const choice = tag('details', 'disclosure mt-4');
-    choice.open = route !== options[0];
+    const choice = tag('details', 'disclosure path-disclosure mt-5');
+    choice.open = compareOpen;
     choice.append(tag('summary', '', `Compare ${options.length} paths`));
     for (const [index, option] of options.entries()) {
       const description = option.nodes.slice(1, -1).map(node => label(nodeKey(node.kind, node.id))).join(' → ');
-      const button = tag('button', 'mb-1 block min-h-10 w-full rounded-md border border-stone-200 px-3 py-2 text-left text-sm hover:bg-stone-100',
+      const button = tag('button', `mb-1 w-full text-left aria-pressed:border-sky-300 aria-pressed:bg-slate-800 ${routeAction}`,
         `${index === 0 ? 'Suggested' : 'Alternative'} · ${description || 'Direct connection'}`);
       button.type = 'button';
       button.setAttribute('aria-pressed', String(route === option));
       button.dataset.routeOption = String(index);
       button.addEventListener('click', () => {
-        renderRoute(option, options);
+        renderRoute(option, options, true);
         simulationNote();
         output.querySelector<HTMLButtonElement>(`[data-route-option="${index}"]`)?.focus();
       });
@@ -141,11 +169,12 @@ function renderRoute(route: StoryRoute, options: StoryRoute[]) {
 
 function renderHidden() {
   message('A connection exists, but it would reveal an event from an unwatched title.');
-  const watch = tag('a', 'mt-2 inline-flex min-h-10 items-center rounded-sm text-xs font-semibold text-amber-900 underline underline-offset-4', 'Open watchlist');
+  const actions = tag('div', 'mt-3 flex flex-wrap gap-2');
+  const watch = tag('a', routeAction, 'Open watchlist');
   watch.href = '/#watchlist';
-  output.append(watch);
+  actions.append(watch);
   if (!simulation) {
-    const example = tag('button', 'ml-4 min-h-10 rounded-sm text-xs font-semibold text-amber-900 underline underline-offset-4', 'Try a sample watch history');
+    const example = tag('button', routeAction, 'Try a sample watch history');
     example.type = 'button';
     example.addEventListener('click', () => {
       simulation = true;
@@ -153,8 +182,9 @@ function renderHidden() {
       render();
       void findPath();
     });
-    output.append(example);
+    actions.append(example);
   }
+  output.append(actions);
 }
 
 function simulationNote() {
@@ -206,13 +236,20 @@ async function findPath() {
   simulationNote();
 }
 
+function findFromControls() {
+  void findPath();
+  if (output.getBoundingClientRect().top < document.documentElement.clientHeight) return;
+  resultHeading.focus({ preventScroll: true });
+  resultHeading.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+
 get<HTMLFormElement>('path-form').addEventListener('submit', event => {
   event.preventDefault();
-  void findPath();
+  findFromControls();
 });
 get('swap-path').addEventListener('click', () => {
   [from.value, to.value] = [to.value, from.value];
-  void findPath();
+  findFromControls();
 });
 get('spoiler-toggle').addEventListener('click', () => {
   shield = !shield;
@@ -224,7 +261,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-example
   button.addEventListener('click', () => {
     from.value = shareKey(button.dataset.exampleFrom!);
     to.value = shareKey(button.dataset.exampleTo!);
-    void findPath();
+    findFromControls();
   });
 }
 window.addEventListener('storage', event => {

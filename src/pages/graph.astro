@@ -1,153 +1,112 @@
 ---
-import Brand from '../components/Brand.astro';
 import CrossoverMap from '../components/CrossoverMap.astro';
 import DetailDialog from '../components/DetailDialog.astro';
-import Footer from '../components/Footer.astro';
-import GraphTools from '../components/GraphTools.astro';
+import GraphWorkspace from '../components/GraphWorkspace.astro';
 import Icon from '../components/Icon.astro';
-import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
 import { catalogNodes, edgeKey, kinds, nodeKey, projectCatalog } from '../data/graph';
 import { arrangeGraph } from '../data/graph-layout';
 import { graphMarkers, isGraphReferenceEdge, isSupportingNode, markerPaint, overviewNodeSizes } from '../data/graph-visuals';
-import '../styles/global.css';
 
 const { records, edges } = projectCatalog(catalog);
 const nodes = catalogNodes(records);
 const { positions, viewBox } = arrangeGraph(nodes, edges);
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Explore the connected films, characters and story events in MCU atlas." />
-    <meta name="theme-color" content="white" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Graph · MCU atlas</title>
-  </head>
-  <body class="min-h-screen">
-    <a class="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3" href="#graph">Skip to content</a>
-    <header class="border-b border-stone-200 bg-white">
-      <div class="mx-auto flex max-w-360 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-7 lg:flex-nowrap lg:gap-x-7 lg:py-3.5 xl:px-10">
-        <Brand />
-        <nav class="graph-nav order-3 flex w-full gap-1 border-t border-stone-100 pt-2 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
-          <a class="nav-tab" href="/#timeline">Timeline</a>
-          <a class="nav-tab" href="/#characters">Characters</a>
-          <a class="nav-tab" href="/#watchlist">Watchlist</a>
-          <a class="nav-tab" href="/graph/" aria-current="page">Graph</a>
-        </nav>
-        <div class="ml-auto"><SpoilerToggle /></div>
+<GraphWorkspace title="Graph" description="Explore the connected films, characters and story events in MCU atlas.">
+  <Fragment slot="summary">
+    <span><span id="graph-node-count">{nodes.length}</span> nodes · <span id="graph-edge-count">{edges.length}</span> connections</span>
+    <span aria-hidden="true">/</span>
+    <span id="graph-status" role="status">Catalog snapshot</span>
+  </Fragment>
+  <Fragment slot="tools">
+    <div role="search" class="relative min-w-40 grow sm:ml-auto sm:max-w-72">
+      <div class="flex items-center gap-2 rounded-md border border-stone-300 px-3 focus-within:border-amber-700">
+        <Icon name="search" class="size-4 shrink-0 text-stone-600" />
+        <input id="graph-search" type="search" class="h-10 w-full bg-transparent text-sm placeholder:text-stone-500 focus:outline-none" aria-label="Find a node" aria-controls="graph-search-results" placeholder="Find a node" autocomplete="off" />
       </div>
-    </header>
+      <ul id="graph-search-results" class="absolute inset-x-0 top-full z-10 mt-1 max-h-60 overflow-auto rounded-md border border-stone-200 bg-white shadow-lg" aria-label="Matching nodes" hidden></ul>
+    </div>
+    <select id="graph-filter" aria-label="Highlight node type" class="min-h-10 max-w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700">
+      <option value="">All types</option>
+      {Object.entries(kinds).map(([key, kind]) => <option value={key}>{kind.plural}</option>)}
+    </select>
+  </Fragment>
 
-    <main id="graph" class="mx-auto px-3 pt-5 pb-8 sm:px-6 sm:pt-7 xl:px-8">
-      <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 class="text-[clamp(2.5rem,4vw,3.75rem)] leading-none font-extrabold tracking-[-0.06em]">Story graph</h1>
-          <div class="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-stone-600 sm:text-sm">
-            <span><span id="graph-node-count">{nodes.length}</span> nodes · <span id="graph-edge-count">{edges.length}</span> connections</span>
-            <span aria-hidden="true">/</span>
-            <span id="graph-status" role="status">Catalog snapshot</span>
+  <div id="crossover-panel" class="overflow-hidden rounded-b-xl" hidden><CrossoverMap /></div>
+  <div id="catalog-panel">
+    <div class="graph-explorer">
+      <aside id="graph-focus" class="graph-inspector" aria-labelledby="graph-focus-name" hidden>
+        <div class="graph-inspector-header">
+          <div class="flex items-center justify-between gap-2">
+            <button id="graph-clear-focus" type="button" class="graph-inspector-button">Full map</button>
+            <button id="graph-focus-back" type="button" class="graph-inspector-button" hidden>Previous node</button>
+          </div>
+          <div class="mt-1 flex items-center justify-between gap-3">
+            <h2 id="graph-focus-name" class="min-w-0 text-lg leading-tight font-bold text-slate-50"></h2>
+            <button id="graph-open-details" type="button" class="graph-inspector-button shrink-0 border border-slate-600">Details</button>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div class="flex items-center gap-1 rounded-lg bg-slate-950 p-0.5 text-sm font-medium" role="group" aria-label="Focus depth">
+              <button type="button" data-depth="1" aria-pressed="true" class="graph-depth-button">Direct links</button>
+              <button type="button" data-depth="2" aria-pressed="false" class="graph-depth-button">Two hops</button>
+            </div>
+            <p id="graph-focus-count" class="text-xs text-slate-300" aria-live="polite"></p>
           </div>
         </div>
-      </div>
-
-      <section class="graph-stage rounded-xl border border-stone-200 bg-white shadow-xs" aria-label="Interactive story graph">
-        <div class="relative z-2 flex flex-wrap items-center gap-2.5 rounded-t-xl border-b border-stone-200 bg-white px-3 py-2.5 sm:px-4">
-          <GraphTools />
-          <div role="search" class="relative min-w-40 grow sm:ml-auto sm:max-w-72">
-            <div class="flex items-center gap-2 rounded-md border border-stone-300 px-3 focus-within:border-amber-700">
-              <Icon name="search" class="size-4 shrink-0 text-stone-600" />
-              <input id="graph-search" type="search" class="h-10 w-full bg-transparent text-sm placeholder:text-stone-500 focus:outline-none" aria-label="Find a node" aria-controls="graph-search-results" placeholder="Find a node" autocomplete="off" />
-            </div>
-            <ul id="graph-search-results" class="absolute inset-x-0 top-full z-10 mt-1 max-h-60 overflow-auto rounded-md border border-stone-200 bg-white shadow-lg" aria-label="Matching nodes" hidden></ul>
-          </div>
-          <select id="graph-filter" aria-label="Highlight node type" class="min-h-10 max-w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700">
-            <option value="">All types</option>
-            {Object.entries(kinds).map(([key, kind]) => <option value={key}>{kind.plural}</option>)}
-          </select>
-        </div>
-
-        <div id="crossover-panel" class="overflow-hidden rounded-b-xl" hidden><CrossoverMap /></div>
-        <div id="catalog-panel">
-        <div class="graph-explorer">
-        <aside id="graph-focus" class="graph-inspector" aria-labelledby="graph-focus-name" hidden>
-          <div class="graph-inspector-header">
-            <div class="flex items-center justify-between gap-2">
-              <button id="graph-clear-focus" type="button" class="graph-inspector-button">Full map</button>
-              <button id="graph-focus-back" type="button" class="graph-inspector-button" hidden>Previous node</button>
-            </div>
-            <div class="mt-1 flex items-center justify-between gap-3">
-              <h2 id="graph-focus-name" class="min-w-0 text-lg leading-tight font-bold text-slate-50"></h2>
-              <button id="graph-open-details" type="button" class="graph-inspector-button shrink-0 border border-slate-600">Details</button>
-            </div>
-            <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <div class="flex items-center gap-1 rounded-lg bg-slate-950 p-0.5 text-sm font-medium" role="group" aria-label="Focus depth">
-                <button type="button" data-depth="1" aria-pressed="true" class="graph-depth-button">Direct links</button>
-                <button type="button" data-depth="2" aria-pressed="false" class="graph-depth-button">Two hops</button>
-              </div>
-              <p id="graph-focus-count" class="text-xs text-slate-300" aria-live="polite"></p>
-            </div>
-          </div>
-          <details id="graph-focus-links" class="graph-inspector-links">
-            <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 text-sm font-semibold text-slate-100 sm:px-4">
-              <span>Direct connections</span><Icon name="chevron" class="graph-inspector-chevron size-4" />
-            </summary>
-            <ul id="graph-focus-neighbors" class="px-3 pb-2 sm:px-4"></ul>
-          </details>
-        </aside>
-        <div class="graph-workspace relative isolate overflow-hidden bg-(--graph-surface)" id="graph-viewport">
-          <svg id="graph-preview" class="absolute inset-0 size-full" viewBox={viewBox} role="img" aria-label="Atlas network showing all catalog nodes and connections">
-            {edges.map(edge => {
-              const start = positions[nodeKey(edge.fromKind, edge.fromId)];
-              const end = positions[nodeKey(edge.toKind, edge.toId)];
-              const reference = isGraphReferenceEdge(edge);
-              return <line data-graph-edge={edgeKey(edge)} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="var(--graph-edge)" stroke-opacity={reference ? .2 : .66} stroke-width={reference ? .9 : 1.35} />;
-            })}
-            {nodes.map(node => {
-              const key = nodeKey(node.kind, node.id);
-              const position = positions[key];
-              return <g data-graph-node={key} data-x={position.x} data-y={position.y}>
-                <circle cx={position.x} cy={position.y} r={overviewNodeSizes[node.kind] / 2} fill={node.kind === 'Arc' ? 'var(--graph-arc)' : 'var(--graph-dot)'} opacity={isSupportingNode(node.kind) ? .44 : 1} />
-              </g>;
-            })}
-          </svg>
-          <svg id="graph-rings" class="pointer-events-none absolute inset-0 size-full" aria-hidden="true" hidden>
-            <ellipse id="graph-ring-1" fill="none" stroke="var(--color-slate-700)" stroke-dasharray="2 5" />
-            <ellipse id="graph-ring-2" fill="none" stroke="var(--color-slate-700)" stroke-dasharray="2 5" />
-          </svg>
-          <div id="graph-canvas" aria-label="Story graph canvas" tabindex="-1" class="absolute inset-0 size-full"></div>
-          <div id="graph-hover" class="pointer-events-none absolute z-2 w-max max-w-[min(78%,18rem)] rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-slate-100 shadow-lg" aria-hidden="true" hidden>
-            <p id="graph-hover-name" class="font-semibold leading-snug"></p>
-            <p id="graph-hover-kind" class="mt-0.5 text-xs text-slate-300"></p>
-          </div>
-          <p id="graph-guide" class="pointer-events-none absolute bottom-4 left-4 z-1 hidden rounded-md bg-slate-950/90 px-2 py-1.5 text-xs text-slate-300 sm:block" aria-hidden="true">Select a node to explore its connections</p>
-          <div class="absolute right-3 bottom-3 z-1 flex items-center overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-slate-100" aria-label="Zoom controls">
-            <button type="button" data-zoom="out" aria-label="Zoom out" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>−</button>
-            <button type="button" data-zoom="in" aria-label="Zoom in" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>+</button>
-            <button id="graph-fit" type="button" data-zoom="fit" class="min-h-11 px-3 text-xs font-semibold hover:bg-slate-800 disabled:text-slate-400" disabled>Fit map</button>
-          </div>
-        </div>
-        </div>
-
-        <ul class="flex flex-wrap gap-x-4 gap-y-2 rounded-b-xl border-t border-slate-800 bg-slate-900 px-3 py-3.5 text-xs font-medium text-slate-200 sm:px-4" aria-label="Node types">
-          {Object.entries(graphMarkers).map(([key, marker]) => {
-            const scale = 13 / Math.max(marker.width, marker.height);
-            return <li class="flex items-center gap-1.5">
-              <span class="grid size-4 shrink-0 place-items-center" aria-hidden="true">
-                <svg viewBox="0 0 10 10" preserveAspectRatio="none" width={marker.width * scale} height={marker.height * scale} {...markerPaint(marker)}><path d={marker.path} /></svg>
-              </span>
-              {kinds[key as keyof typeof kinds].plural}
-            </li>;
+        <details id="graph-focus-links" class="graph-inspector-links">
+          <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 text-sm font-semibold text-slate-100 sm:px-4">
+            <span>Direct connections</span><Icon name="chevron" class="graph-inspector-chevron size-4" />
+          </summary>
+          <ul id="graph-focus-neighbors" class="px-3 pb-2 sm:px-4"></ul>
+        </details>
+      </aside>
+      <div class="graph-workspace relative isolate overflow-hidden bg-(--graph-surface)" id="graph-viewport">
+        <svg id="graph-preview" class="absolute inset-0 size-full" viewBox={viewBox} role="img" aria-label="Atlas network showing all catalog nodes and connections">
+          {edges.map(edge => {
+            const start = positions[nodeKey(edge.fromKind, edge.fromId)];
+            const end = positions[nodeKey(edge.toKind, edge.toId)];
+            const reference = isGraphReferenceEdge(edge);
+            return <line data-graph-edge={edgeKey(edge)} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="var(--graph-edge)" stroke-opacity={reference ? .2 : .66} stroke-width={reference ? .9 : 1.35} />;
           })}
-        </ul>
+          {nodes.map(node => {
+            const key = nodeKey(node.kind, node.id);
+            const position = positions[key];
+            return <g data-graph-node={key} data-x={position.x} data-y={position.y}>
+              <circle cx={position.x} cy={position.y} r={overviewNodeSizes[node.kind] / 2} fill={node.kind === 'Arc' ? 'var(--graph-arc)' : 'var(--graph-dot)'} opacity={isSupportingNode(node.kind) ? .44 : 1} />
+            </g>;
+          })}
+        </svg>
+        <svg id="graph-rings" class="pointer-events-none absolute inset-0 size-full" aria-hidden="true" hidden>
+          <ellipse id="graph-ring-1" fill="none" stroke="var(--color-slate-700)" stroke-dasharray="2 5" />
+          <ellipse id="graph-ring-2" fill="none" stroke="var(--color-slate-700)" stroke-dasharray="2 5" />
+        </svg>
+        <div id="graph-canvas" aria-label="Story graph canvas" tabindex="-1" class="absolute inset-0 size-full"></div>
+        <div id="graph-hover" class="pointer-events-none absolute z-2 w-max max-w-[min(78%,18rem)] rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-slate-100 shadow-lg" aria-hidden="true" hidden>
+          <p id="graph-hover-name" class="font-semibold leading-snug"></p>
+          <p id="graph-hover-kind" class="mt-0.5 text-xs text-slate-300"></p>
         </div>
-      </section>
+        <p id="graph-guide" class="pointer-events-none absolute bottom-4 left-4 z-1 hidden rounded-md bg-slate-950/90 px-2 py-1.5 text-xs text-slate-300 sm:block" aria-hidden="true">Select a node to explore its connections</p>
+        <div class="absolute right-3 bottom-3 z-1 flex items-center overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-slate-100" aria-label="Zoom controls">
+          <button type="button" data-zoom="out" aria-label="Zoom out" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>−</button>
+          <button type="button" data-zoom="in" aria-label="Zoom in" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>+</button>
+          <button id="graph-fit" type="button" data-zoom="fit" class="min-h-11 px-3 text-xs font-semibold hover:bg-slate-800 disabled:text-slate-400" disabled>Fit map</button>
+        </div>
+      </div>
+    </div>
 
-      <Footer><a href="/updates/" class="underline underline-offset-4">Catalog updates</a></Footer>
-    </main>
-
+    <ul class="flex flex-wrap gap-x-4 gap-y-2 rounded-b-xl border-t border-slate-800 bg-slate-900 px-3 py-3.5 text-xs font-medium text-slate-200 sm:px-4" aria-label="Node types">
+      {Object.entries(graphMarkers).map(([key, marker]) => {
+        const scale = 13 / Math.max(marker.width, marker.height);
+        return <li class="flex items-center gap-1.5">
+          <span class="grid size-4 shrink-0 place-items-center" aria-hidden="true">
+            <svg viewBox="0 0 10 10" preserveAspectRatio="none" width={marker.width * scale} height={marker.height * scale} {...markerPaint(marker)}><path d={marker.path} /></svg>
+          </span>
+          {kinds[key as keyof typeof kinds].plural}
+        </li>;
+      })}
+    </ul>
+  </div>
+  <Fragment slot="page-end">
     <DetailDialog id="graph-details" headingId="graph-selected-title" title="Node details">
       <p slot="eyebrow" id="graph-selected-kind" class="text-xs font-semibold tracking-wide text-amber-900 uppercase"></p>
       <div id="graph-selected-facts" class="mb-4" hidden></div>
@@ -158,5 +117,5 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
     <script>
       import '../scripts/graph-page';
     </script>
-  </body>
-</html>
+  </Fragment>
+</GraphWorkspace>

@@ -1,0 +1,62 @@
+---
+import Brand from './Brand.astro';
+import Footer from './Footer.astro';
+import GraphTools from './GraphTools.astro';
+import SpoilerToggle from './SpoilerToggle.astro';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  current?: 'graph' | 'path';
+}
+
+const { title, description, current = 'graph' } = Astro.props;
+const onPath = current === 'path';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="white" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title} · MCU atlas</title>
+  </head>
+  <body class="min-h-screen">
+    <a class="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3" href="#graph">Skip to content</a>
+    <header class="border-b border-stone-200 bg-white">
+      <div class="mx-auto flex max-w-360 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-7 lg:flex-nowrap lg:gap-x-7 lg:py-3.5 xl:px-10">
+        <Brand />
+        <nav class="graph-nav order-3 flex w-full gap-1 border-t border-stone-100 pt-2 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
+          <a class="nav-tab" href="/#timeline">Timeline</a>
+          <a class="nav-tab" href="/#characters">Characters</a>
+          <a class="nav-tab" href="/#watchlist">Watchlist</a>
+          <a class="nav-tab" href="/graph/" aria-current={onPath ? 'location' : 'page'}>Graph</a>
+        </nav>
+        <div class="ml-auto"><SpoilerToggle /></div>
+      </div>
+    </header>
+
+    <main id="graph" class="mx-auto px-3 pt-5 pb-8 sm:px-6 sm:pt-7 xl:px-8">
+      <div class="mb-4">
+        <h1 class="text-[clamp(2.5rem,4vw,3.75rem)] leading-none font-extrabold tracking-[-0.06em]">Story graph</h1>
+        <div class="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-stone-600 sm:text-sm">
+          <slot name="summary" />
+        </div>
+      </div>
+
+      <section class="graph-stage rounded-xl border border-stone-200 bg-white shadow-xs" aria-label="Story graph workspace">
+        <div class="relative z-2 flex flex-wrap items-center gap-2.5 rounded-t-xl border-b border-stone-200 bg-white px-3 py-2.5 sm:px-4">
+          <GraphTools current={current} />
+          <slot name="tools" />
+        </div>
+        <slot />
+      </section>
+
+      <Footer><a href="/updates/" class="underline underline-offset-4">Catalog updates</a></Footer>
+    </main>
+    <slot name="page-end" />
+  </body>
+</html>
