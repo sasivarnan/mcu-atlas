@@ -40,7 +40,9 @@ assert(pathPage.includes('aria-label="Graph tools"') && pathPage.includes(`href=
 for (const page of [home, graph, pathPage, demo, updates]) {
   for (const [, url] of page.matchAll(/\b(?:href|src)="(\/(?!\/)[^"]*)"/g)) assert(url.startsWith(base), url);
 }
-assert(demo.includes(`src="${base}demo.mp4"`));
+assert(demo.includes(`src="${base}demo.mp4?v=devpost"`));
+assert(demo.includes(`src="${base}demo.en.vtt"`));
+assert((await readFile(resolve(root, 'demo.en.vtt'), 'utf8')).startsWith('WEBVTT'));
 assert(updates.includes(`href="${base}catalog.rl"`));
 for (const page of [graph, pathPage]) {
   assert(page.includes('>Story graph</h1>') && page.includes('aria-label="Story graph workspace"'));
