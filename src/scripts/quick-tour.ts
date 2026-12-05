@@ -36,7 +36,7 @@ const tourSteps: DriveStep[] = [
     element: 'nav[aria-label="Main navigation"] [href="/graph/"]',
     popover: {
       title: 'Follow a connection',
-      description: 'Explore crossovers in Graph. Find a path shows sourced links and suggests what to watch when a route is blocked.',
+      description: 'Explore crossovers in Graph, or <a class="font-semibold underline underline-offset-4" href="/paths/">find a path</a> to see what connects two stories and what to watch next.',
       side: 'bottom',
     },
   },

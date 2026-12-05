@@ -20,7 +20,7 @@ For the production build, run `npm run build` and `npm run preview`. Deploy `dis
 Use the **?** button next to homepage search for a short walkthrough of the atlas.
 
 1. Open **Find a path**. Run **First Steps → Doomsday**. The route crosses two events. The middle edge cites the studio announcement.
-2. Try **Endgame → Loki** with the spoiler shield enabled. With a fresh watch history, the catch-up plan lists **Avengers: Endgame** and **Loki · Season 1, Episode 1**. Mark those steps watched to reveal the sourced path, or use **Try a sample watch history** to preview it without changing your watchlist.
+2. Use **From** and **To** to search for a title, character, or event, or try the **Endgame → Loki** example with the spoiler shield enabled. With a fresh watch history, the catch-up plan lists **Avengers: Endgame** and **Loki · Season 1, Episode 1**. Mark those steps watched to reveal the sourced path, or use **Try a sample watch history** to preview it without changing your watchlist.
 3. Open **Watchlist**, expand a supported season, and mark individual episodes or the season. In **Timeline**, open **View watch order**, select the Loki arc, and mark **The Avengers** watched. The recommendation advances to **Avengers: Endgame**. Reload to check persistence and use the info icon to see the recommendation rationale.
 4. Open **Graph** and search for **Avengers: Doomsday**. Switch between **Direct links** and **Two hops**, follow a connection, then use **Previous node** or **Full map** to go back. **Details** opens the relevant facts and source links. Open **View Cypher** on a path or timeline to see the query behind the result.
 
@@ -28,7 +28,7 @@ Use the **?** button next to homepage search for a short walkthrough of the atla
 
 Astro sends static HTML first. A dedicated Web Worker starts **@relate/relate-wasm 1.5.0** after the page can paint. Relate executes parameterized Cypher to find up to three available paths of up to seven connections, preferring shorter paths and direct story links on ties across events, titles, and characters. If the spoiler shield blocks every available route, a second query ranks those paths by the number of distinct unwatched titles or episodes needed to unlock them. Only the winning watch units leave the worker. Curated watch paths are also traversed in Cypher, using the watched state to pick the next released title and the graph to find shared crossover titles.
 
-The [published fixture](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/catalog.rl) is also available for direct download. The live browser store is `opfs://continuity`. The graph browser and path finder use a fresh, in-memory copy of the public catalog, so opening a story link can run a query without waiting for an exclusive lock on the watch store. D3 lays out the catalog at build time and traces shared titles on the crossover map. Cytoscape.js renders the full catalog and a focused view with separate rings for one and two hops. Closing the focused view restores the map position. Episodes are graph nodes and spoiler gates can use an episode instead of the whole season. A version 3 migration preserves completed seasons by marking their episodes watched. Browser-local watch preferences reconcile changes from a second tab if OPFS is locked. Catalog updates replace changed relationships and remove retired nodes while preserving watch history on stable title IDs.
+The [published fixture](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/catalog.rl) is also available for direct download. The live browser store is `opfs://continuity`. The graph browser loads an in-memory copy of the public catalog. Find a path loads only the nodes and relationships that its route queries traverse, so both features can run without waiting for a lock on the watch store. D3 lays out the catalog at build time and traces shared titles on the crossover map. Cytoscape.js renders the full catalog and a focused view with separate rings for one and two hops. Closing the focused view restores the map position. Episodes are graph nodes and spoiler gates can use an episode instead of the whole season. A version 3 migration preserves completed seasons by marking their episodes watched. Browser-local watch preferences reconcile changes from a second tab if OPFS is locked. Catalog updates replace changed relationships and remove retired nodes while preserving watch history on stable title IDs.
 
 ### Persistent fixture
 
@@ -47,6 +47,16 @@ npm run verify
 ```
 
 This checks the release inventory, verifies all episode and story references, builds the app, and runs its bundled WASM worker in Node. It compares every arc’s watch order with the Relate query, checks graph parity and sourced traversal, and exercises spoiler withholding, watch progress, and snapshot migration.
+
+### Browser checks
+
+```sh
+npx playwright install chromium
+npm run verify:browser
+npm run measure:browser
+```
+
+The browser check uses a fresh mobile profile to find a path, select both endpoints, unlock it through the catch-up plan, and confirm its sources survive a reload. The measurement command records first paint, the first catch-up plan, and a repeat search in the same tab. It runs three fresh Chromium contexts with an emulated Pixel 7, 4 Mbps download, 150 ms network latency, and 4× CPU slowdown.
 
 ## Editorial policy
 

@@ -25,6 +25,8 @@ export const relations = {
 
 export type Kind = keyof typeof kinds;
 export type Relation = keyof typeof relations;
+export const routeRelations = ['PRESENTED_IN', 'INVOLVES', 'CONNECTS'] as const satisfies readonly Relation[];
+const routeEdgeTypes = new Set<Relation>(routeRelations);
 export type GraphEdge = {
   fromKind: Kind;
   fromId: string;
@@ -146,20 +148,24 @@ export function shareKey(key: string) {
   return `${key.startsWith('Event:') ? 'e' : 's'}-${(hash >>> 0).toString(16)}`;
 }
 
-export function catalogStatements(catalog: Catalog) {
-  const { records, edges } = projectCatalog(catalog);
+export function catalogStatements(catalog: Catalog, scope: 'full' | 'routes' = 'full') {
+  const catalogGraph = projectCatalog(catalog);
+  const { Title, Character, Event } = catalogGraph.records;
+  const records = scope === 'routes' ? { Title, Character, Event } : catalogGraph.records;
+  const edges = scope === 'routes' ? catalogGraph.edges.filter(edge => routeEdgeTypes.has(edge.relation)) : catalogGraph.edges;
   const statements: { cypher: string; params?: object }[] = [];
 
   for (const [label, rows] of Object.entries(records)) {
     statements.push({
       cypher: `UNWIND $rows AS row MERGE (node:${label} {id: row.id}) SET node += row`,
       params: { rows },
-    }, {
+    });
+    if (scope === 'full') statements.push({
       cypher: `MATCH (node:${label}) WHERE NOT node.id IN $ids DETACH DELETE node`,
       params: { ids: rows.map(row => row.id) },
     });
   }
-  statements.push({ cypher: `MATCH ()-[edge:${catalogRelations}]->() DELETE edge` });
+  if (scope === 'full') statements.push({ cypher: `MATCH ()-[edge:${catalogRelations}]->() DELETE edge` });
 
   const groups = new Map<string, GraphEdge[]>();
   for (const edge of edges) {
@@ -178,6 +184,7 @@ export function catalogStatements(catalog: Catalog) {
       params: { rows },
     });
   }
+  if (scope === 'routes') return statements;
   statements.push({
     cypher: `MATCH (viewer:Viewer)-[:WATCHED]->(:Title)<-[:EPISODE_OF]-(episode:Episode)
              MERGE (viewer)-[:WATCHED]->(episode)`,

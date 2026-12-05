@@ -1,14 +1,12 @@
 ---
 import GraphWorkspace from '../components/GraphWorkspace.astro';
+import DetailDialog from '../components/DetailDialog.astro';
 import Icon from '../components/Icon.astro';
 import { catalog } from '../data/catalog';
-import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey } from '../data/graph';
 import { catchUpQuery, storyRouteQuery } from '../scripts/queries';
 
-const nodes = catalogNodes(projectCatalog(catalog).records);
-const routeKinds = ['Title', 'Character', 'Event'] as const;
 const endpoints = [{ id: 'from', label: 'From' }, { id: 'to', label: 'To' }] as const;
-const empty = new Set<string>();
+const initialTitles = { from: 'first-steps', to: 'doomsday' };
 const examples = [
   { label: 'First Steps → Doomsday', from: 'Title:first-steps', to: 'Title:doomsday' },
   { label: 'Endgame → Loki', from: 'Title:endgame', to: 'Title:loki1' },
@@ -23,22 +21,15 @@ const examples = [
       <h2 id="path-form-title" class="text-base font-bold tracking-tight">Endpoints</h2>
       <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
         {endpoints.map(({ id, label }) => (
-          <label class="min-w-0">
-            <span class="mb-1.5 block text-sm font-semibold">{label}</span>
-            <div class="relative">
-              <select id={id} required class="min-h-11 w-full cursor-pointer appearance-none rounded-md border border-stone-300 bg-white pr-8 pl-2.5 text-sm">
-                {routeKinds.map(kind => (
-                  <optgroup label={kinds[kind].plural}>
-                    {nodes.filter(node => node.kind === kind).map(node => {
-                      const key = nodeKey(node.kind, node.id);
-                      return <option value={shareKey(key)} selected={key === examples[0][id]}>{displayNode(node, true, empty)}</option>;
-                    })}
-                  </optgroup>
-                ))}
-              </select>
-              <Icon name="chevron" class="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 rotate-90 text-stone-500" />
-            </div>
-          </label>
+          <div class="min-w-0">
+            <span id={`${id}-label`} class="mb-1.5 block text-sm font-semibold">{label}</span>
+            <button id={`${id}-picker`} data-initial-node={`Title:${initialTitles[id]}`} type="button" aria-haspopup="dialog" aria-controls="endpoint-search"
+              aria-labelledby={`${id}-label ${id}-value`}
+              class="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-stone-300 bg-white px-2.5 py-2 text-left text-sm hover:border-stone-400">
+              <span id={`${id}-value`}>{catalog.titles.find(title => title.id === initialTitles[id])!.name}</span>
+              <Icon name="search" class="size-4 shrink-0 text-stone-600" />
+            </button>
+          </div>
         ))}
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
@@ -73,6 +64,13 @@ const examples = [
   </div>
 
   <Fragment slot="page-end">
+    <DetailDialog id="endpoint-search" headingId="endpoint-search-title" title="Choose an endpoint" closeLabel="Close search">
+      <label class="sr-only" for="endpoint-query">Search titles, characters, and events</label>
+      <input id="endpoint-query" type="search" class="mb-2 h-11 w-full rounded-md border border-stone-300 px-3 text-sm"
+        placeholder="Search titles, characters, and events" autocomplete="off" />
+      <p id="endpoint-match-status" class="text-sm text-stone-600" role="status"></p>
+      <ul id="endpoint-matches" class="divide-y divide-stone-200" aria-label="Matching endpoints"></ul>
+    </DetailDialog>
     <script>
       import '../scripts/paths-page';
     </script>

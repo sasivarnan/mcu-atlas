@@ -86,7 +86,7 @@ async function request(request) {
   return reply.value;
 }
 
-const info = await request({ type: 'init', catalogOnly: true, watched: [] });
+const info = await request({ type: 'init', mode: 'catalog', watched: [] });
 assert.equal(info.persistent, false);
 const result = await request({ type: 'catalogGraph' });
 assert.deepEqual(new Set(result.nodes.map(({kind, id}) => `${kind}:${id}`)), new Set(nodes));
@@ -102,7 +102,7 @@ for (const arc of catalog.arcs) {
     .flatMap(title => title.arcs.filter(other => other.id !== arc.id).map(other => [other.id, title.name].join(':')));
   assert.deepEqual(new Set(path.crossovers.map(crossover => [crossover.arc, crossover.titleName].join(':'))), new Set(mapped), arc.id);
 }
-await request({ type: 'init', catalogOnly: false, watched: ['avengers'] });
+await request({ type: 'init', mode: 'watch', watched: ['avengers'] });
 assert.equal((await request({ type: 'path', arc: 'loki' })).stops[0].watched, true);
 await request({ type: 'watch', id: 'endgame', watched: true });
 assert.equal((await request({ type: 'path', arc: 'loki' })).stops[1].watched, true);
@@ -116,6 +116,12 @@ assert.equal((await request({ type: 'path', arc: 'loki' })).stops[2].watched, tr
 await request({ type: 'watch', id: lokiEpisodes[0].id, watched: false });
 assert.equal((await request({ type: 'path', arc: 'loki' })).stops[2].watched, false);
 console.log(`Verified all ${nodes.length} nodes and ${edges.length} relationships against live Relate WASM, plus watch and source queries.`);
+const carolInCredits = await request({ type: 'event', id: 'strange-reports-carol-taken' });
+assert.equal(carolInCredits.label, 'Reported in dialogue');
+await request({ type: 'init', mode: 'routes', watched: [] });
+const routeGraph = await request({ type: 'catalogGraph' });
+assert.deepEqual(new Set(routeGraph.nodes.map(node => node.kind)), new Set(['Title', 'Character', 'Event']));
+assert.deepEqual(new Set(routeGraph.edges.map(edge => edge.relation)), new Set(['PRESENTED_IN', 'INVOLVES', 'CONNECTS']));
 const crossover = await request({ type: 'route', from: 'Title:first-steps', to: 'Title:doomsday', blocked: [] });
 assert.deepEqual(crossover.catchUp, []);
 assert.deepEqual(crossover.route.nodes.map(node => node.id), ['first-steps', 'fantastic-team', 'crossover', 'doomsday']);
@@ -130,8 +136,6 @@ assert(hidesNode(doomNodes.get('doom-awakens-wanda'), true, new Set(['visionques
 assert(!hidesNode(doomNodes.get('doom-awakens-wanda'), true, new Set(['visionquest-e8'])));
 assert(hidesNode(doomNodes.get('doom-attacks-strange'), true, new Set(['brand-new-day'])));
 assert(!hidesNode(doomNodes.get('doom-attacks-strange'), true, new Set(['brand-new-day-extended'])));
-const carolInCredits = await request({ type: 'event', id: 'strange-reports-carol-taken' });
-assert.equal(carolInCredits.label, 'Reported in dialogue');
 const carolSpoiler = await request({ type: 'route', from: 'Character:carol', to: 'Event:strange-reports-carol-taken', blocked: ['strange-reports-carol-taken'] });
 assert.deepEqual(carolSpoiler, { route: undefined, alternatives: [], catchUp: ['brand-new-day-extended'] });
 const spoilers = catalog.events.filter(event => event.spoiler);

@@ -3,19 +3,26 @@ import type { Event } from '../data/catalog';
 import { groupEpisodes, hasWatchedTitle } from '../data/episode-progress';
 import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey, type Kind } from '../data/graph';
 import { graphMarkers, markerPaint } from '../data/graph-visuals';
+import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
 import type { StoryRoute, StoryRouteResult } from './queries';
 import { changedWatch, readPreference, rememberWatch, savePreference, saveWatchedList, catalogWatchList } from './watch-state';
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const nodes = new Map(catalogNodes(projectCatalog(catalog).records).map(node => [nodeKey(node.kind, node.id), node]));
+const nodes = new Map(catalogNodes(projectCatalog(catalog).records)
+  .filter(node => node.kind === 'Title' || node.kind === 'Character' || node.kind === 'Event')
+  .map(node => [nodeKey(node.kind, node.id), node]));
 const events = new Map(catalog.events.map(event => [event.id, event]));
 const titles = new Map(catalog.titles.map(title => [title.id, title]));
 const episodes = new Map(catalog.episodes.map(episode => [episode.id, episode]));
 const episodesByTitle = groupEpisodes(catalog.episodes);
 const byLink = new Map([...nodes.keys()].map(key => [shareKey(key), key]));
-const from = get<HTMLSelectElement>('from');
-const to = get<HTMLSelectElement>('to');
+const endpoints = { from: get('from-picker').dataset.initialNode!, to: get('to-picker').dataset.initialNode! };
+type Endpoint = keyof typeof endpoints;
+const endpointFields = ['from', 'to'] as const;
+const picker = bindDetailDialog('endpoint-search');
+const pickerQuery = get<HTMLInputElement>('endpoint-query');
+const pickerMatches = get('endpoint-matches');
 const output = get('path-result');
 const resultHeading = get('path-result-title');
 let shield = readPreference('continuity:spoilers', true);
@@ -45,11 +52,70 @@ function label(key: string) {
   return displayNode(nodes.get(key)!, shield, watched);
 }
 
+function renderEndpoints() {
+  for (const endpoint of endpointFields) get(`${endpoint}-value`).textContent = label(endpoints[endpoint]);
+}
+
+function searchWords(text: string) {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function showEndpointMatches(endpoint: Endpoint) {
+  const query = searchWords(pickerQuery.value);
+  const terms = query ? query.split(' ') : [];
+  const matches = terms.length ? [...nodes].flatMap(([key, node]) => {
+    const name = label(key);
+    const nameWords = searchWords(name);
+    const kind = kinds[node.kind].singular;
+    return terms.every(term => `${nameWords} ${kind.toLowerCase()}`.includes(term))
+      ? [{ key, name, kind, rank: nameWords === query ? 0 : nameWords.startsWith(query) ? 1 : 2 }]
+      : [];
+  }).sort((first, second) => first.rank - second.rank || first.name.localeCompare(second.name)) : [];
+  const visibleMatches = matches.slice(0, 12);
+  get('endpoint-match-status').textContent = !terms.length ? 'Start typing to find a match.'
+    : matches.length > visibleMatches.length ? `Showing ${visibleMatches.length} of ${matches.length} matches. Keep typing to narrow the list.`
+    : matches.length === 1 ? '1 match.' : matches.length ? `${matches.length} matches.` : 'No matching titles, characters, or events.';
+  pickerMatches.replaceChildren(...visibleMatches.map(({ key, name, kind }) => {
+    const row = tag('li', '');
+    const button = tag('button', 'flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm font-semibold hover:bg-stone-100');
+    button.type = 'button';
+    button.append(tag('span', 'min-w-0', name), tag('span', 'shrink-0 text-xs font-normal text-stone-600', kind));
+    button.addEventListener('click', () => {
+      endpoints[endpoint] = key;
+      renderEndpoints();
+      picker.dialog.close();
+    });
+    row.append(button);
+    return row;
+  }));
+}
+
+let activeEndpoint: Endpoint = 'from';
+for (const endpoint of endpointFields) {
+  const button = get<HTMLButtonElement>(`${endpoint}-picker`);
+  button.addEventListener('click', () => {
+    activeEndpoint = endpoint;
+    get('endpoint-search-title').textContent = endpoint === 'from' ? 'Choose a starting point' : 'Choose a destination';
+    pickerQuery.value = '';
+    showEndpointMatches(endpoint);
+    picker.open(button);
+    pickerQuery.focus();
+  });
+}
+pickerQuery.addEventListener('input', () => showEndpointMatches(activeEndpoint));
+pickerQuery.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== 'ArrowDown') return;
+  const firstMatch = pickerMatches.querySelector('button');
+  if (!firstMatch) return;
+  event.preventDefault();
+  if (event.key === 'Enter') firstMatch.click();
+  else firstMatch.focus();
+});
+
 function render() {
   get('spoiler-toggle').setAttribute('aria-checked', String(shield));
-  for (const select of [from, to]) {
-    for (const option of Array.from(select.options)) option.textContent = label(byLink.get(option.value)!);
-  }
+  renderEndpoints();
+  if (picker.dialog.open) showEndpointMatches(activeEndpoint);
   const track = get('spoiler-track');
   track.classList.toggle('bg-amber-700', shield);
   track.classList.toggle('bg-stone-400', !shield);
@@ -241,23 +307,23 @@ function simulationNote() {
 
 async function findPath() {
   const id = ++requestId;
-  const start = byLink.get(from.value);
-  const end = byLink.get(to.value);
-  if (!start || !end) return;
+  const { from: start, to: end } = endpoints;
   if (start === end) {
     message('Choose two different entries.');
     return;
   }
 
   const url = new URL(location.href);
-  url.searchParams.set('from', from.value);
-  url.searchParams.set('to', to.value);
+  url.searchParams.set('from', shareKey(start));
+  url.searchParams.set('to', shareKey(end));
   history.replaceState(null, '', url);
-  message('Finding a path…');
-
-  graph ??= createGraphClient([], true);
+  message(graph ? 'Finding a path…' : 'Loading the story graph…');
   const blocked = shield ? catalog.events.filter(event => event.spoiler && !watched.has(event.episode ?? event.title)).map(event => event.id) : [];
   try {
+    graph ??= createGraphClient([], 'routes');
+    await graph.ready;
+    if (id !== requestId) return;
+    message('Finding a path…');
     const { route, alternatives, catchUp } = await graph.query<StoryRouteResult>({
       type: 'route', from: start, to: end, blocked,
     });
@@ -285,7 +351,8 @@ get<HTMLFormElement>('path-form').addEventListener('submit', event => {
   findFromControls();
 });
 get('swap-path').addEventListener('click', () => {
-  [from.value, to.value] = [to.value, from.value];
+  [endpoints.from, endpoints.to] = [endpoints.to, endpoints.from];
+  renderEndpoints();
   findFromControls();
 });
 get('spoiler-toggle').addEventListener('click', () => {
@@ -296,8 +363,9 @@ get('spoiler-toggle').addEventListener('click', () => {
 });
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-example-from]')) {
   button.addEventListener('click', () => {
-    from.value = shareKey(button.dataset.exampleFrom!);
-    to.value = shareKey(button.dataset.exampleTo!);
+    endpoints.from = button.dataset.exampleFrom!;
+    endpoints.to = button.dataset.exampleTo!;
+    renderEndpoints();
     findFromControls();
   });
 }
@@ -312,9 +380,8 @@ window.addEventListener('storage', event => {
 });
 
 const params = new URLSearchParams(location.search);
-for (const select of [from, to]) {
-  const value = params.get(select.id);
-  if (value && Array.from(select.options).some(option => option.value === value)) select.value = value;
+for (const endpoint of endpointFields) {
+  endpoints[endpoint] = byLink.get(params.get(endpoint) ?? '') ?? endpoints[endpoint];
 }
 render();
-requestAnimationFrame(() => setTimeout(() => void findPath(), 0));
+void findPath();

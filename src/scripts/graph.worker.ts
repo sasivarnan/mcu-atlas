@@ -2,10 +2,11 @@ import init, { RelateDb } from '@relate/relate-wasm';
 import wasmUrl from '@relate/relate-wasm/relate_bg.wasm?url';
 import type { Catalog } from '../data/catalog';
 import { catalogLabels, catalogRelations, catalogStatements } from '../data/graph';
+import type { GraphMode } from './graph-client';
 import { catchUpQuery, characterQuery, crossoverQuery, eventQuery, pathQuery, storyRouteQuery, type StoryRoute, type StoryRouteResult } from './queries';
 
 type Request =
-  | { type: 'init'; watched: string[]; catalogOnly: boolean }
+  | { type: 'init'; watched: string[]; mode: GraphMode }
   | { type: 'catalogGraph' }
   | { type: 'route'; from: string; to: string; blocked: string[] }
   | { type: 'path'; arc: string }
@@ -24,11 +25,13 @@ function run<T = Record<string, unknown>>(statement: string, params: object = {}
   return result.rows;
 }
 
-function upsertCatalog(catalog: Catalog) {
-  const saved = run<{ version: number }>("MATCH (c:Catalog {id: 'continuity'}) RETURN c.version AS version");
-  if (saved[0]?.version >= catalog.version) return;
+function upsertCatalog(catalog: Catalog, mode: GraphMode) {
+  if (mode === 'watch') {
+    const saved = run<{ version: number }>("MATCH (c:Catalog {id: 'continuity'}) RETURN c.version AS version");
+    if (saved[0]?.version >= catalog.version) return;
+  }
 
-  for (const { cypher, params } of catalogStatements(catalog)) run(cypher, params);
+  for (const { cypher, params } of catalogStatements(catalog, mode === 'routes' ? 'routes' : 'full')) run(cypher, params);
 }
 
 function watch(id: string, watched: boolean) {
@@ -41,14 +44,15 @@ function watch(id: string, watched: boolean) {
   }
 }
 
-async function connect(watched: string[], catalogOnly: boolean) {
+async function connect(watched: string[], mode: GraphMode) {
   const catalogRequest = fetch(new URL('/catalog.json', scope.location.origin), { cache: 'no-cache' }).then(response => {
     if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
     return response.json() as Promise<Catalog>;
   });
 
   const [, catalog] = await Promise.all([init({ module_or_path: wasmUrl }), catalogRequest]);
-  if (catalogOnly) {
+  persistent = false;
+  if (mode !== 'watch') {
     db = new RelateDb();
   } else {
     try {
@@ -59,8 +63,8 @@ async function connect(watched: string[], catalogOnly: boolean) {
     }
   }
 
-  upsertCatalog(catalog);
-  if (!persistent && !catalogOnly) for (const id of watched) watch(id, true);
+  upsertCatalog(catalog, mode);
+  if (!persistent && mode === 'watch') for (const id of watched) watch(id, true);
 
   return {
     persistent,
@@ -75,7 +79,7 @@ scope.addEventListener('message', async ({ data }: MessageEvent<{ id: number; re
     let value;
     switch (request.type) {
       case 'init':
-        value = await connect(request.watched, request.catalogOnly);
+        value = await connect(request.watched, request.mode);
         break;
       case 'catalogGraph':
         value = {

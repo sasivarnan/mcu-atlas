@@ -1,6 +1,7 @@
 type GraphInfo = { persistent: boolean; watched: string[]; version: number };
+export type GraphMode = 'watch' | 'catalog' | 'routes';
 
-export function createGraphClient(watched: string[], catalogOnly = false) {
+export function createGraphClient(watched: string[], mode: GraphMode = 'watch') {
   const worker = new Worker(new URL('./graph.worker.ts', import.meta.url), { type: 'module' });
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   let nextId = 0;
@@ -31,7 +32,7 @@ export function createGraphClient(watched: string[], catalogOnly = false) {
     });
   }
 
-  const ready = post<GraphInfo>({ type: 'init', watched, catalogOnly });
+  const ready = post<GraphInfo>({ type: 'init', watched, mode });
   return {
     ready,
     async query<T>(request: Record<string, unknown>) {

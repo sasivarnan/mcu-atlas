@@ -1,3 +1,5 @@
+import { routeRelations } from '../data/graph';
+
 export const pathQuery = `MATCH (step:Step {arc: $arc})-[:RECOMMENDS]->(title:Title)
 MATCH (step)-[:SHOWS]->(event:Event)-[:SUPPORTED_BY]->(source:Source)
 OPTIONAL MATCH (:Viewer {id: 'local'})-[view:WATCHED]->(title)
@@ -68,7 +70,7 @@ export type Crossover = {
 
 const storyRouteMatch = `MATCH (first {id: $fromId}), (last {id: $toId})
 WHERE labels(first)[0] = $fromKind AND labels(last)[0] = $toKind AND first <> last
-MATCH path = (first)-[:PRESENTED_IN|INVOLVES|CONNECTS*1..7]-(last)`;
+MATCH path = (first)-[:${routeRelations.join('|')}*1..7]-(last)`;
 
 const uniqueRouteNodes = 'all(n IN nodes(path) WHERE single(other IN nodes(path) WHERE other = n))';
 const routeOrder = `length(path) AS hops,

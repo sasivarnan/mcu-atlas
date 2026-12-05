@@ -7,6 +7,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "verify": "node scripts/verify.mjs",
+    "verify:browser": "npm run build && playwright test tests/browser/catch-up.spec.mjs",
+    "measure:browser": "npm run build && playwright test tests/browser/first-answer.spec.mjs",
     "graph:seed": "node scripts/seed.mjs"
   },
   "type": "module",
@@ -23,6 +25,7 @@
   },
   "private": true,
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@relate/relate": "1.5.0",
     "@types/d3-force": "3.0.10",
     "@types/d3-selection": "3.0.14",

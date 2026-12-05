@@ -925,7 +925,7 @@ window.addEventListener('storage', event => {
 
 async function confirmLiveGraph() {
   try {
-    const graphClient = createGraphClient([], true);
+    const graphClient = createGraphClient([], 'catalog');
     const snapshot = await graphClient.query<{ nodes: { kind: Kind; id: string }[]; edges: GraphEdge[] }>({ type: 'catalogGraph' });
     const engineKeys = new Set(snapshot.nodes.map(node => nodeKey(node.kind, node.id)));
     const engineEdges = new Set(snapshot.edges.map(edgeKey));
