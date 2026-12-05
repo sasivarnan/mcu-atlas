@@ -35,12 +35,16 @@ export function arrangeGraph(nodes: GraphNode[], edges: GraphEdge[]) {
     numIter: 700,
   }).run();
 
-  const positions = Object.fromEntries(layoutGraph.nodes().map(node => {
-    const { x, y } = node.position();
-    return [node.id(), { x: Math.round(x), y: Math.round(y) }];
-  }));
+  const points = layoutGraph.nodes().map(node => ({ key: node.id(), ...node.position() }));
   layoutGraph.destroy();
 
+  const span = (values: number[]) => Math.max(...values) - Math.min(...values);
+  const rotate = span(points.map(point => point.x)) < span(points.map(point => point.y));
+  const oriented = points.map(({ key, x, y }) => ({ key, x: rotate ? y : x, y: rotate ? -x : y }));
+  const widthScale = Math.max(1, (span(oriented.map(point => point.y)) * 1.35) / span(oriented.map(point => point.x)));
+  const positions = Object.fromEntries(oriented.map(({ key, x, y }) => [
+    key, { x: Math.round(x * widthScale), y: Math.round(y) },
+  ]));
   const xs = Object.values(positions).map(point => point.x);
   const ys = Object.values(positions).map(point => point.y);
   const padding = 48;
