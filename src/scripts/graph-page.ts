@@ -3,9 +3,10 @@ import { catalog } from '../data/catalog';
 import { catalogNodes, displayEdgeTarget, displayNode, edgeKey, hidesNode, kinds, nodeKey, projectCatalog, relations, shareKey } from '../data/graph';
 import type { GraphEdge, GraphNode, Kind } from '../data/graph';
 import { graphPadding, spreadGraphPositions } from '../data/graph-viewport';
-import { graphMarkers, isGraphLandmark, isGraphReferenceEdge } from '../data/graph-visuals';
+import { graphMarkers, isGraphLandmark, isGraphReferenceEdge, isSupportingNode, overviewNodeSizes } from '../data/graph-visuals';
 import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
+import { graphLabelSize, graphLabelWidth, visibleGraphLabels } from './graph-labels';
 import { createMapMotion, reducedMotion } from './map-motion';
 import { changedWatch, readPreference, savePreference, catalogWatchList } from './watch-state';
 
@@ -28,6 +29,9 @@ const viewport = element('graph-viewport');
 const hoverCard = element('graph-hover');
 const hoverName = element('graph-hover-name');
 const hoverKind = element('graph-hover-kind');
+const focusPanel = element('graph-focus');
+const focusName = element<HTMLButtonElement>('graph-focus-name');
+const focusCount = element('graph-focus-count');
 const canHover = window.matchMedia('(hover: hover)');
 const highlightMap = createMapMotion(element('crossover-diagram'));
 const mapPanel = element('crossover-panel');
@@ -45,7 +49,10 @@ let preserveViewport = false;
 let hoveredNodeKey: string | undefined;
 let hoveredMapKey: string | undefined;
 let focusedMapKey: string | undefined;
-let frameSearchOnClose = false;
+let frameOnClose = false;
+let focusDepth = 1;
+let overviewZoom = .45;
+let zoomedIn = false;
 const cameraMotion = { duration: 320, easing: 'ease-out-cubic' } as const;
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, classes: string, content?: string) {
@@ -171,8 +178,9 @@ function selectNode(key: string, trigger?: HTMLElement) {
   const url = new URL(location.href);
   url.searchParams.set('node', shareKey(key));
   history.replaceState(null, '', url);
+  if (key !== selectedKey) focusDepth = 1;
+  frameOnClose = view === 'catalog' && key !== selectedKey;
   selectedKey = key;
-  frameSearchOnClose ||= view === 'catalog' && Boolean(trigger?.closest('[role="search"]'));
   graph?.elements(':selected').unselect();
   graph?.getElementById(key).select();
   highlightMap(key);
@@ -180,6 +188,18 @@ function selectNode(key: string, trigger?: HTMLElement) {
   updateGraphHighlights();
   searchResults.hidden = true;
   graphDetails.open(trigger);
+}
+
+function clearGraphFocus() {
+  if (!selectedKey) return;
+  selectedKey = undefined;
+  focusDepth = 1;
+  graph?.elements(':selected').unselect();
+  const url = new URL(location.href);
+  url.searchParams.delete('node');
+  history.replaceState(null, '', url);
+  highlightMap(hoveredMapKey ?? focusedMapKey);
+  updateGraphHighlights();
 }
 
 function previewMapFocus() {
@@ -240,43 +260,83 @@ function renderSearchResults() {
   searchResults.hidden = false;
 }
 
+function focusedNeighborhood(network: cytoscape.Core, key: string, depth: number) {
+  const direct = network.getElementById(key).closedNeighborhood();
+  return depth === 2 ? direct.union(direct.nodes().closedNeighborhood()) : direct;
+}
+
+function renderFocusPanel(focus?: cytoscape.CollectionReturnValue) {
+  focusPanel.hidden = !selectedKey || !focus?.length;
+  if (!selectedKey || !focus?.length) return;
+  const name = nodeName(nodes.get(selectedKey)!);
+  focusName.textContent = name;
+  focusName.title = `Open details for ${name}`;
+  const count = focus.edges().length;
+  const label = `${focus.nodes().length} nodes · ${count} ${count === 1 ? 'connection' : 'connections'}`;
+  if (focusCount.textContent !== label) focusCount.textContent = label;
+  for (const button of focusPanel.querySelectorAll<HTMLButtonElement>('[data-depth]')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.depth) === focusDepth));
+  }
+}
+
+function searchMatches() {
+  return searchField.value.trim() || (view === 'catalog' && filter.value)
+    ? new Set(matchingNodes().map(([key]) => key)) : undefined;
+}
+
+function renderGraphLabels(network: cytoscape.Core, matches: ReturnType<typeof searchMatches>) {
+  const deepZoom = network.zoom() >= Math.max(.93, overviewZoom * 2.1);
+  const focusedPrefix = selectedKey ? `${nodeName(nodes.get(selectedKey)!)} · ` : '';
+  const labels = network.nodes().toArray().flatMap(element => {
+    const key = element.id();
+    const node = nodes.get(key)!;
+    if (key === hoveredNodeKey) return [];
+    if (key === selectedKey) return [{ node: element, name: nodeName(node), priority: 5 }];
+    if (element.hasClass('faded') || element.hasClass('hover-context')) return [];
+    if (selectedKey && element.hasClass('focused')) {
+      const name = nodeName(node);
+      return [{ node: element, name: name.startsWith(focusedPrefix) ? name.slice(focusedPrefix.length) : name,
+        priority: isSupportingNode(node.kind) ? 2 : 4 }];
+    }
+    if (matches?.has(key) && matches.size <= 12) return [{ node: element, name: nodeName(node), priority: 4 }];
+    if (zoomedIn && (isGraphLandmark(node) || deepZoom)) {
+      return [{ node: element, name: nodeName(node), priority: isGraphLandmark(node) ? 3 : isSupportingNode(node.kind) ? 1 : 2 }];
+    }
+    return [];
+  });
+  const visible = visibleGraphLabels(network, labels);
+  network.nodes().forEach(node => {
+    const label = visible.get(node.id()) ?? '';
+    if (node.data('label') !== label) node.data('label', label);
+  });
+}
+
 function updateGraphHighlights() {
   if (!graph) return;
   const network = graph;
-  const matches = new Set(matchingNodes().map(([key]) => key));
-  const filtering = Boolean(searchField.value.trim() || (view === 'catalog' && filter.value));
-  const roomForTitleLabels = canvas.clientWidth >= 600;
-  const focusKey = hoveredNodeKey ?? selectedKey;
-  const focus = focusKey ? network.getElementById(focusKey).closedNeighborhood() : undefined;
+  const matches = searchMatches();
+  const focusKey = selectedKey ?? hoveredNodeKey;
+  const focus = focusKey ? focusedNeighborhood(network, focusKey, selectedKey ? focusDepth : 1) : undefined;
+  zoomedIn = network.zoom() >= Math.max(.53, overviewZoom * 1.43);
 
   network.batch(() => {
-    network.elements().removeClass('faded focused hover-focus hover-context');
+    network.elements().removeClass('faded focused direct-link hover-focus hover-context');
+    network.elements().toggleClass('overview', !zoomedIn);
     if (focus?.length) {
-      network.elements().difference(focus).addClass(hoveredNodeKey ? 'hover-context' : 'faded');
-      focus.addClass('focused');
-      if (hoveredNodeKey) {
-        focus.edges().addClass('hover-focus');
-        network.getElementById(hoveredNodeKey).addClass('hover-focus');
-      }
+      network.elements().difference(focus).addClass(selectedKey ? 'faded' : 'hover-context');
+      focus.addClass('focused').removeClass('overview');
+      if (selectedKey) network.getElementById(selectedKey).connectedEdges().addClass('direct-link');
+      else focus.edges().addClass('hover-focus');
     }
-
-    network.nodes().forEach(element => {
-      const key = element.id();
-      const node = nodes.get(key)!;
-      const match = matches.has(key);
-      const focused = element.hasClass('focused');
-      if (filtering && !match && !focused) element.addClass('faded');
-      const landmark = isGraphLandmark(node) && (roomForTitleLabels || node.kind === 'Arc');
-      const showLabel = focusKey ? !hoveredNodeKey && key === selectedKey
-        : landmark || (filtering && match && matches.size <= 12);
-      element.data('label', showLabel ? nodeName(node) : '');
-    });
-    if (filtering) {
-      network.edges().forEach(edge => {
-        if (!matches.has(edge.source().id()) && !matches.has(edge.target().id())) edge.addClass('faded');
-      });
+    if (hoveredNodeKey) network.getElementById(hoveredNodeKey).addClass('hover-focus');
+    if (matches) {
+      network.nodes().filter(node => !matches.has(node.id()) && !node.hasClass('focused')).addClass('faded');
+      network.edges().filter(edge => !matches.has(edge.source().id()) && !matches.has(edge.target().id()) && !edge.hasClass('focused')).addClass('faded');
     }
   });
+  network.batch(() => renderGraphLabels(network, matches));
+  if (selectedKey) renderFocusPanel(focus);
+  else focusPanel.hidden = true;
 }
 
 function showNodeHover(node: cytoscape.NodeSingular) {
@@ -323,12 +383,12 @@ function graphStyles(): cytoscape.StylesheetJson {
         label: 'data(label)',
         color: toRgb('--graph-label'),
         'text-valign': 'bottom',
-        'text-margin-y': 7,
+        'text-margin-y': 3,
         'text-wrap': 'ellipsis',
-        'text-max-width': '250px',
+        'text-max-width': `${graphLabelWidth}px`,
         'text-outline-width': 2,
         'text-outline-color': toRgb('--graph-surface'),
-        'font-size': 22,
+        'font-size': graphLabelSize,
         'min-zoomed-font-size': 6,
         'font-weight': 600,
         'font-family': 'system-ui, sans-serif',
@@ -351,20 +411,29 @@ function graphStyles(): cytoscape.StylesheetJson {
         },
       };
     }),
+    { selector: 'node.overview', style: {
+      width: 'data(dotSize)', height: 'data(dotSize)', shape: 'ellipse', 'border-width': 0,
+      'background-color': toRgb('--graph-dot'), 'background-opacity': 1,
+    } },
+    { selector: 'node.overview[kind = "Arc"]', style: { 'background-color': toRgb('--graph-arc') } },
+    { selector: 'node.overview.supporting', style: { 'background-opacity': .44 } },
     {
       selector: 'edge',
       style: {
-        width: 1.8,
+        width: 1.5,
         'line-color': toRgb('--graph-edge'),
         'curve-style': 'straight',
         'transition-property': 'opacity, line-color',
         'transition-duration': reducedMotion.matches ? 0 : 150,
       },
     },
-    { selector: 'edge.reference', style: { width: 1.25, 'line-color': toRgb('--graph-reference-edge') } },
-    { selector: '.hover-context', style: { opacity: 0.26 } },
-    { selector: '.faded', style: { opacity: 0.14 } },
-    { selector: 'edge.focused', style: { width: 2.6, 'line-color': toRgb('--graph-edge-active'), opacity: 1 } },
+    { selector: 'edge.reference', style: { width: 1.1, 'line-color': toRgb('--graph-reference-edge') } },
+    { selector: 'edge.overview', style: { width: 1.35, opacity: .66 } },
+    { selector: 'edge.overview.reference', style: { width: .9, opacity: .20 } },
+    { selector: '.hover-context', style: { opacity: .22 } },
+    { selector: '.faded', style: { opacity: .13 } },
+    { selector: 'edge.focused', style: { width: 1.65, 'line-color': toRgb('--graph-edge-active'), opacity: .48 } },
+    { selector: 'edge.direct-link', style: { width: 2.5, opacity: 1 } },
     { selector: 'edge.hover-focus', style: { width: 2.3, 'line-color': toRgb('--graph-edge-hover'), opacity: 1 } },
     { selector: 'node.hover-focus, node:grabbed', style: { 'underlay-padding': 10, 'underlay-opacity': 0.23, 'underlay-shape': 'ellipse', 'z-index': 3 } },
     {
@@ -387,12 +456,13 @@ async function initializeGraphCanvas() {
       ...[...nodes].map(([id, node]) => {
         const { width, height } = graphMarkers[node.kind];
         return {
-          data: { id, kind: node.kind, width, height, label: isGraphLandmark(node) ? node.name : '' },
+          classes: isSupportingNode(node.kind) ? 'overview supporting' : 'overview',
+          data: { id, kind: node.kind, width, height, dotSize: overviewNodeSizes[node.kind], label: '' },
           position: positions.get(id),
         };
       }),
       ...shownEdges.map(edge => ({
-        classes: isGraphReferenceEdge(edge) ? 'reference' : '',
+        classes: isGraphReferenceEdge(edge) ? 'overview reference' : 'overview',
         data: {
           id: edgeKey(edge),
           source: nodeKey(edge.fromKind, edge.fromId),
@@ -406,6 +476,7 @@ async function initializeGraphCanvas() {
   });
 
   const network = graph;
+  let labelFrame: number | undefined;
   let fittedSize = '';
   function fitAndReveal() {
     const width = canvas.clientWidth;
@@ -415,10 +486,13 @@ async function initializeGraphCanvas() {
     const spread = spreadGraphPositions(positions, width, height);
     network.nodes().positions(node => spread.get(node.id())!);
     network.fit(undefined, graphPadding(width, height));
-    preview.setAttribute('hidden', '');
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-zoom]')) button.disabled = false;
+    overviewZoom = network.zoom();
   }
 
+  network.one('render', () => {
+    preview.setAttribute('hidden', '');
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-zoom]')) button.disabled = false;
+  });
   fitAndReveal();
   if (selectedKey) network.getElementById(selectedKey).select();
 
@@ -435,19 +509,26 @@ async function initializeGraphCanvas() {
     updateGraphHighlights();
   });
   network.on('free', 'node', clearNodeHover);
+  bindLocalDrag(network);
   network.on('tap', 'node', event => selectNode(event.target.id(), canvas));
   network.on('tap', event => {
     if (event.target === network) {
-      selectedKey = undefined;
-      network.elements(':selected').unselect();
-      highlightMap();
-      updateGraphHighlights();
+      clearGraphFocus();
     }
   });
   network.on('dragpan scrollzoom pinchzoom', () => {
     preserveViewport = true;
     network.stop(true);
     clearNodeHover();
+  });
+  network.on('viewport', () => {
+    if (labelFrame !== undefined) return;
+    labelFrame = requestAnimationFrame(() => {
+      labelFrame = undefined;
+      const showDetail = network.zoom() >= Math.max(.53, overviewZoom * 1.43);
+      if (showDetail !== zoomedIn) updateGraphHighlights();
+      else network.batch(() => renderGraphLabels(network, searchMatches()));
+    });
   });
   reducedMotion.addEventListener('change', () => network.style(graphStyles()));
   new ResizeObserver(() => {
@@ -456,6 +537,45 @@ async function initializeGraphCanvas() {
     updateGraphHighlights();
   }).observe(canvas);
   updateGraphHighlights();
+}
+
+function bindLocalDrag(network: cytoscape.Core) {
+  type Neighbor = { node: cytoscape.NodeSingular; origin: cytoscape.Position };
+  let start: cytoscape.Position | undefined;
+  let neighbors: Neighbor[] = [];
+  let moved = false;
+
+  network.on('grab', 'node', event => {
+    if (reducedMotion.matches) return;
+    const grabbed: cytoscape.NodeSingular = event.target;
+    start = { ...grabbed.position() };
+    neighbors = grabbed.neighborhood('node').nodes().toArray().filter(node => !node.locked()).map(node => {
+      node.stop(true, true);
+      return { node, origin: { ...node.position() } };
+    });
+  });
+  network.on('drag', 'node', event => {
+    if (!start || reducedMotion.matches) return;
+    moved = true;
+    const { x, y } = event.target.position();
+    const dx = x - start.x;
+    const dy = y - start.y;
+    const tug = Math.min(.18, 22 / Math.max(1, Math.hypot(dx, dy)));
+    network.batch(() => {
+      for (const { node, origin } of neighbors) node.position({ x: origin.x + dx * tug, y: origin.y + dy * tug });
+    });
+  });
+  network.on('free', 'node', () => {
+    if (moved) {
+      for (const { node, origin } of neighbors) {
+        if (reducedMotion.matches) node.position(origin);
+        else node.animate({ position: origin }, { duration: 210, easing: 'ease-out-cubic' });
+      }
+    }
+    moved = false;
+    neighbors = [];
+    start = undefined;
+  });
 }
 
 function frameGraph(network: cytoscape.Core, elements: cytoscape.CollectionArgument, padding: number, maxZoom = network.maxZoom()) {
@@ -474,13 +594,13 @@ function frameGraph(network: cytoscape.Core, elements: cytoscape.CollectionArgum
 async function frameSelectedNode() {
   await showCatalog();
   if (!graph || view !== 'catalog' || !selectedKey) return;
-  frameGraph(graph, graph.getElementById(selectedKey).closedNeighborhood(), Math.min(56, canvas.clientWidth / 7), 1);
+  frameGraph(graph, focusedNeighborhood(graph, selectedKey, focusDepth), Math.min(56, canvas.clientWidth / 7), 1.15);
   updateGraphHighlights();
 }
 
 async function locateSelectedNode() {
   if (!selectedKey) return;
-  frameSearchOnClose = false;
+  frameOnClose = false;
   graphDetails.dialog.close();
   searchField.value = '';
   filter.value = '';
@@ -491,8 +611,8 @@ async function locateSelectedNode() {
 
 graphDetails.dialog.addEventListener('close', () => {
   if (view === 'map') highlightMap(selectedKey, true);
-  if (view === 'catalog' && frameSearchOnClose) void frameSelectedNode();
-  frameSearchOnClose = false;
+  if (view === 'catalog' && frameOnClose) void frameSelectedNode();
+  frameOnClose = false;
 });
 
 function updateSpoilerState() {
@@ -512,6 +632,12 @@ document.addEventListener('click', event => {
   if (target?.dataset.pickNode) selectNode(target.dataset.pickNode, target);
   if (target?.dataset.graphView === 'map' || target?.dataset.graphView === 'catalog') setView(target.dataset.graphView);
   if (target?.id === 'locate-node') void locateSelectedNode();
+  if (target === focusName && selectedKey) selectNode(selectedKey, focusName);
+  if (target?.id === 'graph-clear-focus') clearGraphFocus();
+  if (target?.dataset.depth && selectedKey) {
+    focusDepth = Number(target.dataset.depth);
+    void frameSelectedNode();
+  }
   if (target?.id === 'spoiler-toggle') {
     shield = !shield;
     savePreference('continuity:spoilers', shield);
@@ -533,6 +659,10 @@ document.addEventListener('click', event => {
     else graph.animate({ zoom }, cameraMotion);
   }
   if (!target?.dataset.pickNode && !(event.target as Element).closest('[role="search"]')) searchResults.hidden = true;
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !graphDetails.dialog.open && event.target !== searchField) clearGraphFocus();
 });
 
 for (const pin of mapPanel.querySelectorAll<HTMLButtonElement>('[data-map-node], [data-map-focus]')) {

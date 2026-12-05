@@ -109,6 +109,7 @@ html:has(.detail-dialog[open]) {
   --graph-edge-active: var(--color-amber-300);
   --graph-edge-hover: var(--color-sky-300);
   --graph-label: var(--color-slate-100);
+  --graph-dot: var(--color-slate-300);
 }
 
 .graph-workspace {
@@ -118,6 +119,14 @@ html:has(.detail-dialog[open]) {
 
 #graph-canvas { cursor: grab; }
 #graph-canvas:active { cursor: grabbing; }
+
+.graph-depth-button {
+  @apply min-h-9 rounded-md px-2 text-slate-300 hover:bg-slate-800 hover:text-slate-50;
+}
+
+.graph-depth-button[aria-pressed="true"] {
+  @apply bg-slate-700 text-slate-50;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   #graph-hover:not([hidden]) { animation: reveal-graph-label 130ms ease-out; }

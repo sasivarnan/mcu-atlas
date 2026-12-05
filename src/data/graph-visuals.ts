@@ -22,6 +22,20 @@ export function markerPaint(marker: Marker) {
     : { fill: color };
 }
 
+export const overviewNodeSizes: Record<Kind, number> = {
+  Arc: 17,
+  Title: 14,
+  Character: 9,
+  Event: 10,
+  Episode: 7,
+  Source: 6,
+  Step: 7,
+};
+
+export function isSupportingNode(kind: Kind) {
+  return kind === 'Episode' || kind === 'Source' || kind === 'Step';
+}
+
 export function isGraphReferenceEdge(edge: GraphEdge) {
   return edge.relation === 'SUPPORTED_BY' || edge.relation === 'DEPICTED_IN' || edge.relation === 'EPISODE_OF';
 }

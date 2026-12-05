@@ -8,7 +8,7 @@ import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
 import { catalogNodes, edgeKey, kinds, nodeKey, projectCatalog } from '../data/graph';
 import { arrangeGraph } from '../data/graph-layout';
-import { graphMarkers, isGraphLandmark, isGraphReferenceEdge, markerPaint } from '../data/graph-visuals';
+import { graphMarkers, isGraphReferenceEdge, isSupportingNode, markerPaint, overviewNodeSizes } from '../data/graph-visuals';
 import '../styles/global.css';
 
 const { records, edges } = projectCatalog(catalog);
@@ -76,24 +76,17 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
         <div id="catalog-panel">
         <div class="graph-workspace relative isolate overflow-hidden bg-(--graph-surface)" id="graph-viewport">
           <svg id="graph-preview" class="absolute inset-0 size-full" viewBox={viewBox} role="img" aria-label="Atlas network showing all catalog nodes and connections">
-            <defs>
-              {Object.entries(graphMarkers).map(([kind, marker]) => (
-                <symbol id={`graph-marker-${kind}`} viewBox="0 0 10 10" preserveAspectRatio="none"><path d={marker.path} /></symbol>
-              ))}
-            </defs>
             {edges.map(edge => {
               const start = positions[nodeKey(edge.fromKind, edge.fromId)];
               const end = positions[nodeKey(edge.toKind, edge.toId)];
               const reference = isGraphReferenceEdge(edge);
-              return <line data-graph-edge={edgeKey(edge)} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={reference ? 'var(--graph-reference-edge)' : 'var(--graph-edge)'} stroke-width={reference ? 1.25 : 1.8} />;
+              return <line data-graph-edge={edgeKey(edge)} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="var(--graph-edge)" stroke-opacity={reference ? .2 : .66} stroke-width={reference ? .9 : 1.35} />;
             })}
             {nodes.map(node => {
               const key = nodeKey(node.kind, node.id);
               const position = positions[key];
-              const marker = graphMarkers[node.kind];
               return <g data-graph-node={key} data-x={position.x} data-y={position.y}>
-                <use href={`#graph-marker-${node.kind}`} x={position.x - marker.width / 2} y={position.y - marker.height / 2} width={marker.width} height={marker.height} {...markerPaint(marker)} />
-                {isGraphLandmark(node) && <text class="hidden sm:block" x={position.x} y={position.y + marker.height / 2 + 23} text-anchor="middle" fill="var(--graph-label)" stroke="var(--graph-surface)" stroke-width="4" paint-order="stroke" font-size="22" font-weight="600">{node.name}</text>}
+                <circle cx={position.x} cy={position.y} r={overviewNodeSizes[node.kind] / 2} fill={node.kind === 'Arc' ? 'var(--graph-arc)' : 'var(--graph-dot)'} opacity={isSupportingNode(node.kind) ? .44 : 1} />
               </g>;
             })}
           </svg>
@@ -102,7 +95,16 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
             <p id="graph-hover-name" class="font-semibold leading-snug"></p>
             <p id="graph-hover-kind" class="mt-0.5 text-xs text-slate-300"></p>
           </div>
-          <p class="pointer-events-none absolute bottom-4 left-4 z-1 hidden rounded-md bg-slate-950/90 px-2 py-1.5 text-xs text-slate-300 sm:block" aria-hidden="true">Drag to explore · Scroll to zoom</p>
+          <aside id="graph-focus" class="absolute top-3 left-3 z-3 max-w-[calc(100%-1.5rem)] rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-2 text-slate-100 shadow-lg" aria-label="Focused neighborhood" hidden>
+            <button id="graph-focus-name" type="button" title="Open node details" class="block max-w-60 truncate rounded-sm text-left text-sm font-semibold hover:text-amber-300"></button>
+            <p id="graph-focus-count" class="mt-0.5 text-xs text-slate-400" aria-live="polite"></p>
+            <div class="mt-1 flex items-center gap-1 text-xs font-medium" role="group" aria-label="Focus depth">
+              <button type="button" data-depth="1" aria-pressed="true" class="graph-depth-button">Direct links</button>
+              <button type="button" data-depth="2" aria-pressed="false" class="graph-depth-button">Two hops</button>
+              <button type="button" id="graph-clear-focus" class="min-h-9 rounded-md px-2 text-slate-300 hover:bg-slate-800 hover:text-slate-100">Clear</button>
+            </div>
+          </aside>
+          <p class="pointer-events-none absolute bottom-4 left-4 z-1 hidden rounded-md bg-slate-950/90 px-2 py-1.5 text-xs text-slate-300 sm:block" aria-hidden="true">Hover to trace · Zoom for detail</p>
           <div class="absolute right-3 bottom-3 z-1 flex items-center overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-slate-100" aria-label="Zoom controls">
             <button type="button" data-zoom="out" aria-label="Zoom out" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>−</button>
             <button type="button" data-zoom="in" aria-label="Zoom in" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>+</button>

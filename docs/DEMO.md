@@ -10,7 +10,7 @@ MCU atlas helps returning MCU fans trace a story across titles and identify what
 Relate WASM runs inside a browser Web Worker. Parameterized Cypher finds a path across event, title, and character relationships. A blocked-event set excludes unwatched spoilers before selecting a path. Cypher also finds crossover titles and joins watched status to a curated arc. The atlas persists watch state to an origin-private Relate store. The read-only [fixture](../examples/mcu-atlas.rl) is a portable snapshot of the same public catalog and contains no user data.
 
 **Tools and disclosures**  
-Astro, TypeScript, Tailwind CSS v4, D3 Selection and D3 Transition for the crossover map, Cytoscape.js for the full graph, Relate WASM, and the Relate Node client for the offline fixture and migration check. Codex assisted with implementation and tests. OpenAI ImageGen generated design studies and the original archive illustration. The app uses curated summaries and editorial connections with cited sources.
+Astro, TypeScript, Tailwind CSS v4, D3 Force for layout, D3 Selection and D3 Transition for the crossover map, Cytoscape.js for the interactive graph, Relate WASM, and the Relate Node client for the offline fixture and migration check. Codex assisted with implementation and tests. OpenAI ImageGen generated design studies and the original archive illustration. The app uses curated summaries and editorial connections with cited sources.
 
 ## Demo walkthrough
 
@@ -22,8 +22,8 @@ Astro, TypeScript, Tailwind CSS v4, D3 Selection and D3 Transition for the cross
 | 0:29 | Load sample watch history to reveal the sourced path. |
 | 0:39 | Mark an episode watched and verify browser-local persistence. |
 | 0:49 | Open an unlocked timeline event and check its source. |
-| 0:58 | Explore the full network and switch to the crossover map to see shared titles. |
-| 1:07 | Open an arc’s watch order and locate it in the full graph. |
+| 0:58 | Explore the full network and zoom in to see node names. |
+| 1:07 | Focus on a node and switch between direct links and two hops. |
 | 1:15 | See the Cypher query that Relate runs in the browser worker. |
 
 The [captioned walkthrough](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo/) is made from live app captures. Download the [MP4](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo.mp4) or the [graph screenshot](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/graph-screenshot.jpg) for the submission.

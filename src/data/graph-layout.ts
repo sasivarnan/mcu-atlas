@@ -1,53 +1,42 @@
-import cytoscape from 'cytoscape';
-import { edgeKey, nodeKey } from './graph';
+import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force';
+import type { SimulationLinkDatum, SimulationNodeDatum } from 'd3-force';
+import { nodeKey } from './graph';
 import type { GraphEdge, GraphNode } from './graph';
+import { graphMarkers, isGraphReferenceEdge } from './graph-visuals';
+
+type LayoutNode = SimulationNodeDatum & { id: string; radius: number };
+type LayoutLink = SimulationLinkDatum<LayoutNode> & { distance: number; strength: number };
 
 export function arrangeGraph(nodes: GraphNode[], edges: GraphEdge[]) {
-  const layoutGraph = cytoscape({
-    headless: true,
-    layout: { name: 'preset' },
-    elements: [
-      ...nodes.map((node, index) => {
-        const angle = index * Math.PI * (3 - Math.sqrt(5));
-        const radius = 24 * Math.sqrt(index + 1);
-        return {
-          data: { id: nodeKey(node.kind, node.id) },
-          position: { x: radius * Math.cos(angle), y: radius * Math.sin(angle) },
-        };
-      }),
-      ...edges.map(edge => ({
-        data: {
-          id: edgeKey(edge),
-          source: nodeKey(edge.fromKind, edge.fromId),
-          target: nodeKey(edge.toKind, edge.toId),
-        },
-      })),
-    ],
+  const points: LayoutNode[] = nodes.map(node => {
+    const marker = graphMarkers[node.kind];
+    return { id: nodeKey(node.kind, node.id), radius: Math.max(marker.width, marker.height) / 2 + 9 };
   });
-  layoutGraph.layout({
-    name: 'cose',
-    animate: false,
-    randomize: false,
-    fit: false,
-    nodeRepulsion: 5500,
-    idealEdgeLength: 75,
-    gravity: 0.8,
-    numIter: 700,
-  }).run();
+  const links: LayoutLink[] = edges.map(edge => {
+    const reference = isGraphReferenceEdge(edge);
+    return {
+      source: nodeKey(edge.fromKind, edge.fromId),
+      target: nodeKey(edge.toKind, edge.toId),
+      distance: edge.relation === 'CONNECTS' ? 103 : reference ? 47 : 65,
+      strength: edge.relation === 'EPISODE_OF' ? .68 : reference ? .23 : .49,
+    };
+  });
 
-  const points = layoutGraph.nodes().map(node => ({ key: node.id(), ...node.position() }));
-  layoutGraph.destroy();
+  forceSimulation(points).stop()
+    .force('links', forceLink<LayoutNode, LayoutLink>(links).id(node => node.id)
+      .distance(edge => edge.distance).strength(edge => edge.strength))
+    .force('charge', forceManyBody<LayoutNode>().strength(-104))
+    .force('spacing', forceCollide<LayoutNode>().radius(node => node.radius).iterations(3))
+    .force('horizontal', forceX<LayoutNode>().strength(.012))
+    .force('vertical', forceY<LayoutNode>().strength(.027))
+    .tick(360);
 
-  const span = (values: number[]) => Math.max(...values) - Math.min(...values);
-  const rotate = span(points.map(point => point.x)) < span(points.map(point => point.y));
-  const oriented = points.map(({ key, x, y }) => ({ key, x: rotate ? y : x, y: rotate ? -x : y }));
-  const widthScale = Math.max(1, (span(oriented.map(point => point.y)) * 1.35) / span(oriented.map(point => point.x)));
-  const positions = Object.fromEntries(oriented.map(({ key, x, y }) => [
-    key, { x: Math.round(x * widthScale), y: Math.round(y) },
+  const positions = Object.fromEntries(points.map(({ id, x, y }) => [
+    id, { x: Math.round(x!), y: Math.round(y!) },
   ]));
   const xs = Object.values(positions).map(point => point.x);
   const ys = Object.values(positions).map(point => point.y);
-  const padding = 48;
+  const padding = 34;
   const left = Math.min(...xs) - padding;
   const top = Math.min(...ys) - padding;
   const width = Math.max(...xs) - left + padding;
