@@ -13,7 +13,7 @@ export function savePreference(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // The page can still use its current in-memory state.
+    return;
   }
 }
 

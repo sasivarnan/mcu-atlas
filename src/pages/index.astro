@@ -1,5 +1,7 @@
 ---
 import Brand from '../components/Brand.astro';
+import DetailDialog from '../components/DetailDialog.astro';
+import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
@@ -20,7 +22,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
     <meta name="description" content="Follow MCU characters, events and timelines with a spoiler-aware watchlist and sources for every connection." />
     <meta name="theme-color" content="white" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Continuity · MCU Story Atlas</title>
+    <title>MCU atlas · Story tracker</title>
   </head>
   <body class="min-h-screen">
     <a class="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3" href="#atlas">Skip to content</a>
@@ -148,38 +150,35 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
               <p class="text-stone-600">Loading watchlist…</p>
             </div>
             <div id="crossover" hidden class="mt-3 border-t border-stone-200 pt-3"></div>
-            <details id="query-details" class="mt-3 border-t border-stone-200 pt-3">
-              <summary class="text-xs font-semibold text-stone-600 hover:text-stone-950">View Cypher</summary>
+            <details id="query-details" class="disclosure mt-3">
+              <summary>View Cypher</summary>
               <pre id="query-text" class="mt-2 overflow-auto rounded-md bg-stone-100 p-3 text-xs text-stone-700">Loading query…</pre>
               <p id="graph-status" role="status" class="mt-2 text-xs text-stone-600"></p>
             </details>
           </section>
 
-          <section id="evidence" class="mt-3 rounded-lg border border-stone-200 bg-white px-4 py-4 sm:p-5" aria-live="polite">
-            <div class="flex items-center gap-2">
-              <Icon name="evidence" class="size-5 text-amber-800" />
-              <h2 class="text-lg font-bold tracking-tight">Sources</h2>
-            </div>
-            <div id="evidence-content" data-entry={firstEvent.id} class="mt-3">
-              <h3 class="font-bold tracking-tight">{firstEvent.name}</h3>
-              <p class="mt-1 text-xs text-stone-600">{firstEvent.label} · {eventTitles.get(firstEvent.title)?.name}</p>
-              <a class="mt-1 inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-amber-900 underline underline-offset-4" href={firstSource.url} target="_blank" rel="noopener noreferrer">{firstSource.label}<Icon name="diagonal" class="size-3" /></a>
-              <details>
-                <summary class="min-h-9 py-2 text-xs font-semibold text-stone-600 hover:text-stone-950">Scene details</summary>
-                <p class="text-xs font-medium text-stone-600">{firstEvent.scene}</p>
-                <p class="mt-1 text-sm leading-relaxed text-stone-700">{firstEvent.detail}</p>
-              </details>
-            </div>
-          </section>
         </aside>
       </div>
 
-      <footer class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4 text-xs text-stone-600">
-        <span>Continuity is an unofficial MCU fan project.</span>
+      <Footer>
         <a href="/updates/" class="underline underline-offset-4">Catalog updates</a>
         <span>{catalog.titles.length} titles · {catalog.characters.length} characters · {catalog.events.length} events</span>
-      </footer>
+      </Footer>
     </main>
+    <DetailDialog id="atlas-details" headingId="atlas-details-title" title="Sources">
+      <div id="evidence-content" data-entry={firstEvent.id} aria-live="polite">
+        <h3 class="font-bold tracking-tight">{firstEvent.name}</h3>
+        <p class="mt-1 text-xs text-stone-600">{firstEvent.label} · {eventTitles.get(firstEvent.title)?.name}</p>
+        <a class="mt-1 inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-amber-900 underline underline-offset-4" href={firstSource.url} target="_blank" rel="noopener noreferrer">{firstSource.label}<Icon name="diagonal" class="size-3" /></a>
+        <details class="disclosure mt-2">
+          <summary>Scene details</summary>
+          <div class="disclosure-body">
+            <p class="text-xs font-medium text-stone-600">{firstEvent.scene}</p>
+            <p class="mt-1">{firstEvent.detail}</p>
+          </div>
+        </details>
+      </div>
+    </DetailDialog>
 
     <script>
       import '../scripts/atlas';

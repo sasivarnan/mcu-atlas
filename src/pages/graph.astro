@@ -1,28 +1,28 @@
 ---
 import Brand from '../components/Brand.astro';
+import DetailDialog from '../components/DetailDialog.astro';
+import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
-import { catalogNodes, displayEdgeTarget, displayNode, edgeKey, kinds, nodeKey, projectCatalog, relations } from '../data/graph';
+import { catalogNodes, edgeKey, kinds, nodeKey, projectCatalog } from '../data/graph';
+import { arrangeGraph } from '../data/graph-layout';
+import { graphColorVariables, graphNodeSize, isGraphLandmark } from '../data/graph-visuals';
 import '../styles/global.css';
 
 const { records, edges } = projectCatalog(catalog);
 const nodes = catalogNodes(records);
-const byKey = new Map(nodes.map(node => [nodeKey(node.kind, node.id), node]));
-const watched = new Set<string>();
-const initial = byKey.get('Event:new-york') ?? nodes[0];
-const initialKey = nodeKey(initial.kind, initial.id);
-const initiallyConnected = edges.filter(edge => nodeKey(edge.fromKind, edge.fromId) === initialKey || nodeKey(edge.toKind, edge.toId) === initialKey);
+const { positions, viewBox } = arrangeGraph(nodes, edges);
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Browse every node and relationship in the Continuity MCU story atlas." />
+    <meta name="description" content="Explore the connected films, characters and story events in MCU atlas." />
     <meta name="theme-color" content="white" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Graph · Continuity</title>
+    <title>Graph · MCU atlas</title>
   </head>
   <body class="min-h-screen">
     <a class="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3" href="#graph">Skip to content</a>
@@ -39,97 +39,75 @@ const initiallyConnected = edges.filter(edge => nodeKey(edge.fromKind, edge.from
       </div>
     </header>
 
-    <main id="graph" class="mx-auto max-w-360 px-4 pt-7 pb-12 sm:px-7 sm:pt-10 xl:px-10 xl:pt-11">
-      <div class="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
+    <main id="graph" class="mx-auto max-w-360 px-4 pt-7 pb-12 sm:px-7 sm:pt-9 xl:px-10">
+      <div class="mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
         <div>
           <h1 class="text-[clamp(2.5rem,5.5vw,4.75rem)] leading-none font-extrabold tracking-[-0.06em]">The story graph.</h1>
-          <p id="graph-status" class="mt-2 text-sm text-stone-600" role="status">Catalog snapshot</p>
+          <div class="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-stone-600">
+            <span><span id="graph-node-count">{nodes.length}</span> nodes · <span id="graph-edge-count">{edges.length}</span> connections</span>
+            <span aria-hidden="true">/</span>
+            <span id="graph-status" role="status">Catalog snapshot</span>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-3">
-        <dl class="flex gap-5 rounded-md border border-stone-200 bg-white px-4 py-2.5 text-sm sm:gap-7">
-          <div class="flex items-baseline gap-1.5"><dt class="text-stone-600">Nodes</dt><dd id="graph-node-count" class="font-bold tabular-nums">{nodes.length}</dd></div>
-          <div class="flex items-baseline gap-1.5"><dt class="text-stone-600">Relationships</dt><dd id="graph-edge-count" class="font-bold tabular-nums">{edges.length}</dd></div>
-        </dl>
         <a href="/paths/" class="inline-flex min-h-10 items-center rounded-md bg-stone-950 px-3 text-sm font-semibold text-white hover:bg-stone-700">Find a path</a>
-        </div>
       </div>
 
-      <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:gap-8">
-        <section id="graph-index" aria-label="Graph catalog" class="min-w-0 scroll-mt-4 overflow-hidden rounded-lg border border-stone-200 bg-white">
-          <div class="border-b border-stone-200 p-3.5 sm:p-4">
-            <div class="flex flex-wrap items-center justify-between gap-2.5">
-              <div class="inline-flex rounded-md border border-stone-200 bg-stone-100 p-0.5" aria-label="Graph view">
-                <button type="button" class="order-button" data-graph-view="nodes" aria-pressed="true">Nodes</button>
-                <button type="button" class="order-button" data-graph-view="edges" aria-pressed="false">Relationships</button>
-              </div>
-              <select id="graph-filter" aria-label="Filter by node type" class="min-h-10 max-w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700">
-                <option value="">All types</option>
-                {Object.entries(kinds).map(([key, kind]) => <option value={key}>{kind.plural}</option>)}
-              </select>
-            </div>
-            <div role="search" class="mt-3 flex items-center gap-2 rounded-md border border-stone-300 px-3 focus-within:border-amber-700">
+      <section class="graph-stage rounded-lg border border-stone-200 bg-white" aria-label="Interactive story graph">
+        <div class="flex flex-wrap items-center gap-2.5 border-b border-stone-200 px-3 py-2.5 sm:px-4">
+          <div role="search" class="relative min-w-0 grow sm:max-w-80">
+            <div class="flex items-center gap-2 rounded-md border border-stone-300 px-3 focus-within:border-amber-700">
               <Icon name="search" class="size-4 shrink-0 text-stone-600" />
-              <input id="graph-search" type="search" class="h-10 w-full bg-transparent text-sm placeholder:text-stone-500 focus:outline-none" aria-label="Search the graph" placeholder="Search by name or relationship" autocomplete="off" />
+              <input id="graph-search" type="search" class="h-10 w-full bg-transparent text-sm placeholder:text-stone-500 focus:outline-none" aria-label="Find a node" aria-controls="graph-search-results" placeholder="Find a node" autocomplete="off" />
             </div>
+            <ul id="graph-search-results" class="absolute inset-x-0 top-full z-10 mt-1 max-h-60 overflow-auto rounded-md border border-stone-200 bg-white shadow-lg" aria-label="Matching nodes" hidden></ul>
           </div>
+          <select id="graph-filter" aria-label="Highlight node type" class="min-h-10 rounded-md border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700">
+            <option value="">All types</option>
+            {Object.entries(kinds).map(([key, kind]) => <option value={key}>{kind.plural}</option>)}
+          </select>
+        </div>
 
-          <ul id="graph-nodes" class="divide-y divide-stone-200">
+        <div class="relative isolate h-[min(58svh,36rem)] min-h-88 overflow-hidden bg-stone-950 sm:h-[min(66svh,42rem)]" id="graph-viewport">
+          <svg id="graph-preview" class="absolute inset-0 size-full" viewBox={viewBox} role="img" aria-label="Atlas network showing all catalog nodes and connections">
+            {edges.map(edge => {
+              const start = positions[nodeKey(edge.fromKind, edge.fromId)];
+              const end = positions[nodeKey(edge.toKind, edge.toId)];
+              return <line data-graph-edge={edgeKey(edge)} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="var(--graph-edge)" stroke-width="1.35" opacity="0.75" />;
+            })}
             {nodes.map(node => {
               const key = nodeKey(node.kind, node.id);
-              return <li data-graph-node={key}>
-                <button type="button" data-pick-node={key} aria-pressed={key === initialKey} class="graph-node-row flex min-h-13 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-stone-50 sm:px-4">
-                  <span data-node-name class="min-w-0 text-sm font-semibold leading-snug">{displayNode(node, true, watched)}</span>
-                  <span class="shrink-0 text-xs text-stone-600">{kinds[node.kind].singular}</span>
-                </button>
-              </li>;
+              const position = positions[key];
+              return <g data-graph-node={key} data-x={position.x} data-y={position.y}>
+                <circle cx={position.x} cy={position.y} r={graphNodeSize(node) / 2} fill={`var(${graphColorVariables[node.kind]})`} />
+                {isGraphLandmark(node) && <text x={position.x} y={position.y + 26} text-anchor="middle" fill="var(--graph-label)" font-size="13" font-weight="600">{node.name}</text>}
+              </g>;
             })}
-          </ul>
-          <ul id="graph-edges" class="divide-y divide-stone-200" hidden>
-            {edges.map(edge => {
-              const fromKey = nodeKey(edge.fromKind, edge.fromId);
-              const toKey = nodeKey(edge.toKind, edge.toId);
-              const from = byKey.get(fromKey)!;
-              const to = byKey.get(toKey)!;
-              return <li data-graph-edge={edgeKey(edge)}>
-                <button type="button" data-pick-node={fromKey} class="flex min-h-13 w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 px-3.5 py-2.5 text-left text-sm hover:bg-stone-50 sm:px-4">
-                  <span data-edge-from class="font-semibold">{displayNode(from, true, watched)}</span>
-                  <span class="text-xs text-amber-900">{relations[edge.relation]}</span>
-                  <span data-edge-to class="font-semibold">{displayEdgeTarget(edge, from, to, true, watched)}</span>
-                </button>
-              </li>;
-            })}
-          </ul>
-          <p id="graph-empty" class="p-4 text-sm text-stone-600" hidden>No matches.</p>
-        </section>
-
-        <aside id="graph-inspector" aria-labelledby="graph-selected-title" class="min-w-0 scroll-mt-4 rounded-lg border border-stone-200 bg-white lg:sticky lg:top-5">
-          <div class="border-b border-stone-200 px-4 py-4 sm:px-5">
-            <p id="graph-selected-kind" class="text-xs font-semibold tracking-wide text-amber-900 uppercase">{kinds[initial.kind].singular}</p>
-            <h2 id="graph-selected-title" tabindex="-1" class="mt-1 text-xl font-bold tracking-tight sm:text-2xl">{displayNode(initial, true, watched)}</h2>
-            <a id="graph-selected-source" class="mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-amber-900 underline underline-offset-4" target="_blank" rel="noopener noreferrer" hidden>Open source</a>
-            <a href="#graph-index" class="mt-1 inline-flex min-h-9 items-center rounded-sm text-xs font-semibold text-stone-600 underline underline-offset-4 lg:hidden">Back to list</a>
+          </svg>
+          <div id="graph-canvas" aria-label="Story graph canvas" tabindex="-1" class="absolute inset-0"></div>
+          <div class="absolute right-3 bottom-3 z-1 flex items-center overflow-hidden rounded-md border border-stone-700 bg-stone-900 text-stone-100" aria-label="Zoom controls">
+            <button type="button" data-zoom="out" aria-label="Zoom out" class="size-11 border-r border-stone-700 text-lg hover:bg-stone-800 disabled:text-stone-600" disabled>−</button>
+            <button type="button" data-zoom="in" aria-label="Zoom in" class="size-11 border-r border-stone-700 text-lg hover:bg-stone-800 disabled:text-stone-600" disabled>+</button>
+            <button type="button" data-zoom="fit" class="min-h-11 px-3 text-xs font-semibold hover:bg-stone-800 disabled:text-stone-600" disabled>Fit all</button>
           </div>
-          <div class="px-4 pt-4 pb-2 sm:px-5">
-            <h3 id="graph-connection-count" class="text-sm font-bold">{initiallyConnected.length} connections</h3>
-            <ul id="graph-neighbors" class="mt-2 divide-y divide-stone-200">
-              {initiallyConnected.map(edge => {
-                const outgoing = nodeKey(edge.fromKind, edge.fromId) === initialKey;
-                const otherKey = outgoing ? nodeKey(edge.toKind, edge.toId) : nodeKey(edge.fromKind, edge.fromId);
-                const other = byKey.get(otherKey)!;
-                return <li class="py-1.5">
-                  <button type="button" data-pick-node={otherKey} class="graph-neighbor flex min-h-10 w-full items-center justify-between gap-2 rounded-sm text-left hover:text-amber-900">
-                    <span class="min-w-0"><span class="block text-xs text-stone-600">{outgoing ? relations[edge.relation] : kinds[other.kind].singular}</span><span class="block text-sm font-semibold">{displayNode(other, true, watched)}</span></span>
-                    <Icon name="chevron" class="size-4 shrink-0 text-stone-500" />
-                  </button>
-                </li>;
-              })}
-            </ul>
-          </div>
-        </aside>
-      </div>
+        </div>
 
-      <footer class="mt-10 border-t border-stone-200 pt-4 text-xs text-stone-600">Continuity is an unofficial MCU fan project.</footer>
+        <ul class="flex flex-wrap gap-x-4 gap-y-1.5 px-3 py-3.5 text-xs text-stone-700 sm:px-4" aria-label="Node colors">
+          {Object.entries(kinds).map(([key, kind]) => <li class="flex items-center gap-1.5">
+            <span aria-hidden="true" class="size-2.5 rounded-full ring-1 ring-stone-950/15" style={`background-color: var(${graphColorVariables[key as keyof typeof kinds]})`}></span>
+            {kind.plural}
+          </li>)}
+        </ul>
+      </section>
+
+      <Footer><a href="/updates/" class="underline underline-offset-4">Catalog updates</a></Footer>
     </main>
+
+    <DetailDialog id="graph-details" headingId="graph-selected-title" title="Node details">
+      <p slot="eyebrow" id="graph-selected-kind" class="text-xs font-semibold tracking-wide text-amber-900 uppercase"></p>
+      <div id="graph-selected-facts" class="mb-4" hidden></div>
+      <h3 id="graph-connection-count" class="border-t border-stone-200 pt-3 text-sm font-bold">Connections</h3>
+      <ul id="graph-neighbors" class="mt-1 divide-y divide-stone-200"></ul>
+    </DetailDialog>
     <script>
       import '../scripts/graph-page';
     </script>

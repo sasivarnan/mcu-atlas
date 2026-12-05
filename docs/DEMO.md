@@ -1,16 +1,16 @@
-# Continuity Devpost draft
+# MCU atlas Devpost draft
 
 **Pitch**  
-Continuity helps returning MCU fans trace a story across titles and identify what to watch next. Every connection is backed by a film, episode, or studio source. The spoiler shield uses the fan’s watch progress to decide what can be shown.
+MCU atlas helps returning MCU fans trace a story across titles and identify what to watch next. Every connection is backed by a film, episode, or studio source. The spoiler shield uses the fan’s watch progress to decide what can be shown.
 
 **Working demo**  
 [Watch and browse](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/) · [Find a path](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/paths/) · [Explore the graph](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/graph/)
 
 **How Relate is used**  
-Relate WASM runs inside a browser Web Worker. Parameterized Cypher finds a path across event, title, and character relationships. A blocked-event set excludes unwatched spoilers before selecting a path. Cypher also finds crossover titles and joins watched status to a curated arc. The atlas persists watch state to an origin-private Relate store. The read-only [fixture](../examples/continuity.rl) is a portable snapshot of the same public catalog and contains no user data.
+Relate WASM runs inside a browser Web Worker. Parameterized Cypher finds a path across event, title, and character relationships. A blocked-event set excludes unwatched spoilers before selecting a path. Cypher also finds crossover titles and joins watched status to a curated arc. The atlas persists watch state to an origin-private Relate store. The read-only [fixture](../examples/mcu-atlas.rl) is a portable snapshot of the same public catalog and contains no user data.
 
 **Tools and disclosures**  
-Astro, TypeScript, Tailwind CSS v4, Relate WASM, and the Relate Node client for the offline fixture and migration check. Codex assisted with implementation and tests. OpenAI ImageGen generated design studies and the original archive illustration. The app uses curated summaries and editorial connections with cited sources.
+Astro, TypeScript, Tailwind CSS v4, Cytoscape.js, Relate WASM, and the Relate Node client for the offline fixture and migration check. Codex assisted with implementation and tests. OpenAI ImageGen generated design studies and the original archive illustration. The app uses curated summaries and editorial connections with cited sources.
 
 ## 90–120 second demo script
 

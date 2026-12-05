@@ -52,6 +52,58 @@
   @apply border-amber-300 bg-amber-50;
 }
 
-.graph-node-row[aria-pressed="true"] {
-  @apply bg-amber-50;
+
+@layer components {
+  .detail-dialog {
+    @apply fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-hidden rounded-t-2xl border border-stone-200 bg-white text-stone-950 shadow-xl sm:inset-0 sm:m-auto sm:max-h-[82dvh] sm:w-[calc(100%_-_2rem)] sm:max-w-xl sm:rounded-xl;
+  }
+
+  .detail-dialog::backdrop {
+    @apply bg-stone-950/55;
+  }
+
+  .detail-dialog-frame {
+    @apply flex max-h-[inherit] flex-col;
+  }
+
+  .disclosure {
+    @apply border-t border-stone-200;
+  }
+
+  .disclosure > summary {
+    @apply flex min-h-11 list-none cursor-pointer items-center justify-between gap-2 py-2.5 text-sm font-semibold text-stone-700 hover:text-stone-950;
+  }
+
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .disclosure > summary::after {
+    @apply grid size-6 shrink-0 place-items-center rounded border border-stone-200 text-sm font-medium text-stone-600 content-['+'];
+  }
+
+  .disclosure[open] > summary::after {
+    @apply content-['−'];
+  }
+
+  .disclosure-body {
+    @apply pb-3 text-sm leading-relaxed text-stone-700;
+  }
+}
+
+html:has(.detail-dialog[open]) {
+  overflow: hidden;
+}
+
+.graph-stage {
+  --graph-arc: var(--color-amber-300);
+  --graph-title: var(--color-sky-300);
+  --graph-character: var(--color-teal-300);
+  --graph-event: var(--color-violet-300);
+  --graph-source: var(--color-stone-400);
+  --graph-step: var(--color-amber-700);
+  --graph-edge: var(--color-stone-600);
+  --graph-edge-active: var(--color-amber-300);
+  --graph-label: var(--color-stone-100);
+  --graph-label-background: var(--color-stone-950);
 }
