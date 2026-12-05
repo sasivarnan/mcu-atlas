@@ -32,7 +32,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
     <header class="border-b border-stone-200 bg-white">
       <div class="mx-auto flex max-w-360 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-7 lg:flex-nowrap lg:gap-x-7 lg:py-3.5 xl:px-10">
         <Brand href="#timeline" />
-        <nav class="order-3 flex w-full gap-1 border-t border-stone-100 pt-2 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
+        <nav class="order-3 flex w-full gap-1 border-t border-stone-100 pt-2 max-[359px]:justify-between max-[359px]:[&>.nav-tab]:px-0.5 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
           <a class="nav-tab" data-nav="timeline" aria-current="page" href="#timeline">Timeline</a>
           <a class="nav-tab" data-nav="characters" href="#characters">Characters</a>
           <a class="nav-tab" data-nav="watchlist" href="#watchlist">Watchlist</a>
@@ -50,7 +50,17 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
     <main id="atlas" class="mx-auto max-w-300 px-4 pt-5 pb-12 sm:px-7 sm:pt-9 xl:px-10">
       <p id="watch-feedback" role="status" class="mb-3 text-sm text-red-800" hidden></p>
       <section id="timeline" data-panel="timeline" aria-labelledby="timeline-title" class="scroll-mt-5">
-        <h1 id="timeline-title" class="text-3xl font-extrabold tracking-tight text-stone-950 sm:text-4xl">Story timeline</h1>
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-3">
+          <h1 id="timeline-title" class="text-[clamp(1.375rem,7vw,1.875rem)] font-extrabold tracking-tight text-stone-950 sm:text-4xl">Story timeline</h1>
+          <div class="relative">
+            <select id="timeline-order" aria-label="Timeline order" aria-controls="timeline-rows"
+              class="min-h-11 cursor-pointer appearance-none rounded-md border border-stone-300 bg-white pr-7 pl-2 text-sm font-medium text-stone-700 hover:border-stone-400 sm:pl-3">
+              <option value="story">Story order</option>
+              <option value="release">Release order</option>
+            </select>
+            <Icon name="chevron" class="pointer-events-none absolute top-1/2 right-2 size-4 -translate-y-1/2 rotate-90 text-stone-500" />
+          </div>
+        </div>
         <section class="my-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 sm:my-5 sm:gap-4 sm:px-4 sm:py-3" aria-labelledby="watch-next-label">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-x-2 text-xs text-stone-600 sm:text-sm">
@@ -65,12 +75,6 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
           <button id="open-watch-order" type="button" aria-haspopup="dialog" aria-controls="atlas-details"
             class="min-h-11 max-w-30 rounded-md bg-stone-100 px-2 text-xs font-semibold text-stone-800 hover:bg-amber-100 sm:max-w-none sm:px-3 sm:text-sm">View watch order</button>
         </section>
-        <div class="mb-3 flex justify-end sm:mb-4">
-          <div class="timeline-order inline-flex rounded-md border border-stone-200 bg-stone-100 p-0.5" aria-label="Timeline order">
-            <button class="order-button" type="button" data-order="story" aria-pressed="true">Story order</button>
-            <button class="order-button" type="button" data-order="release" aria-pressed="false">Release order</button>
-          </div>
-        </div>
         <div id="timeline-scroll" class="catalog-scroll rounded-lg border border-stone-200 bg-white" data-catalog-scroll role="region" aria-labelledby="timeline-title" tabindex="0">
           <div class="sticky top-0 z-1 grid grid-cols-[5.1rem_minmax(0,1fr)_1rem] gap-3 border-b border-stone-200 bg-stone-100 px-3 py-2.5 text-xs font-semibold text-stone-600 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,0.88fr)_1rem] sm:px-4" aria-hidden="true">
             <span id="order-label">Story era</span><span>Event</span><span class="hidden sm:inline">Title</span>

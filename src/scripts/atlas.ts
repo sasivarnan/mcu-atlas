@@ -22,6 +22,7 @@ const episodes = new Map(catalog.episodes.map(episode => [episode.id, episode]))
 const watchableIds = [...titles.keys()].filter(id => !episodesByTitle.has(id)).concat([...episodes.keys()]);
 const arcs = new Map(catalog.arcs.map(arc => [arc.id, arc]));
 const search = get<HTMLInputElement>('search');
+const timelineOrder = get<HTMLSelectElement>('timeline-order');
 const catalogScrollRegions = all('[data-catalog-scroll]');
 const storyDetails = bindDetailDialog('atlas-details');
 const sheetHeading = get('atlas-details-title');
@@ -40,7 +41,6 @@ let activeEvent: string | undefined = catalog.events[0].id;
 let sheetView: SheetView | undefined;
 let sheetReturn: { view: SheetView; scrollTop: number; event: string; fromReason: boolean } | undefined;
 let activePanel: Panel = 'timeline';
-let activeOrder = 'story';
 let activeStops: StoryStop[] | undefined;
 let pathRequest = 0;
 let evidenceRequest = 0;
@@ -124,21 +124,19 @@ function updateWatchedUI() {
 }
 
 function renderRows() {
+  const storyOrder = timelineOrder.value === 'story';
   const rows = all<HTMLLIElement>('#timeline-rows [data-row]');
   const orderedRows = [...rows].sort((a, b) => {
     const first = events.get(a.dataset.row!)!;
     const second = events.get(b.dataset.row!)!;
-    return activeOrder === 'story' ? compareStoryEvents(first, second)
+    return storyOrder ? compareStoryEvents(first, second)
       : titles.get(first.title)!.releaseDate.localeCompare(titles.get(second.title)!.releaseDate) || first.order - second.order;
   });
 
-  get('order-label').textContent = activeOrder === 'story' ? 'Story era' : 'Released';
-  for (const button of all('[data-order]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.order === activeOrder));
-  }
+  get('order-label').textContent = storyOrder ? 'Story era' : 'Released';
   for (const row of rows) {
     const event = events.get(row.dataset.row!)!;
-    row.querySelector('[data-era]')!.textContent = activeOrder === 'story' ? event.era : String(titles.get(event.title)!.year);
+    row.querySelector('[data-era]')!.textContent = storyOrder ? event.era : String(titles.get(event.title)!.year);
     row.querySelector('[data-row-name]')!.textContent = currentEventName(event);
     row.querySelector('button')!.setAttribute('aria-pressed', String(event.id === activeEvent));
   }
@@ -524,16 +522,11 @@ function runSearch() {
 document.addEventListener('click', event => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('a,button');
   if (!target) return;
-  const { nav, order, eventLink, watch, character, characterResult, titleResult } = target.dataset;
+  const { nav, eventLink, watch, character, characterResult, titleResult } = target.dataset;
 
   if (nav) {
     event.preventDefault();
     showPanel(nav as Panel);
-  } else if (order) {
-    activeOrder = order;
-    renderRows();
-    get('timeline-scroll').scrollTop = 0;
-    target.focus();
   } else if (target.id === 'open-watch-order') {
     showSheet({ kind: 'order' }, target);
   } else if (target === sheetBack) {
@@ -560,6 +553,10 @@ document.addEventListener('click', event => {
   }
 });
 
+timelineOrder.addEventListener('change', () => {
+  renderRows();
+  get('timeline-scroll').scrollTop = 0;
+});
 arcSelect.addEventListener('change', () => selectArc(arcSelect.value));
 storyDetails.dialog.addEventListener('close', () => {
   sheetView = undefined;
