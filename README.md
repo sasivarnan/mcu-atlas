@@ -44,10 +44,12 @@ Regenerate to a new path with `npm run graph:seed -- /path/to/mcu-atlas.rl`.
 npm run verify
 ```
 
-This builds the app, runs its bundled WASM worker in Node, and checks that the complete catalog matches the graph HTML. It exercises sourced path traversal, spoiler withholding, watched state, cross-tab preference reconciliation, snapshot counts, and a persisted catalog migration that removes a retired title while retaining a watched title.
+This checks the release inventory, verifies all episode and story references, builds the app, and runs its bundled WASM worker in Node. It compares every arc’s watch order with the Relate query, checks graph parity and sourced traversal, and exercises spoiler withholding, watch progress, and snapshot migration.
 
 ## Editorial policy
 
-The catalog is a curated subset of the MCU and selected legacy X-Men titles. Keep stable title IDs, attach a source to each claim, and label on-screen events, studio announcements and editorial connections. Update `src/data/catalog.ts`, increment the catalog version, regenerate the persistent fixture, and update the changelog. The browser applies the catalog update on the next visit.
+The October 2026 MCU timeline is the release inventory. The atlas also tracks later releases, announced Avengers films, and selected related legacy films and television series. Each arc includes source-linked characters and story events. Scene coverage grows with new research.
+
+Add chapters in `src/data/catalog/arcs/` and include new arcs in `src/data/catalog.ts`. Keep title and episode IDs stable, choose the continuity explicitly in the story era, and cite the studio, publisher, or episode guide. Use `milestones.ts` for spoiler-gated events and `connections.ts` for sourced links between them. Update the release inventory when coverage changes, increment the catalog version, regenerate the fixture, and update the changelog. The browser applies the migration on the next visit.
 
 MCU atlas uses Astro, TypeScript, Tailwind CSS v4, D3 Force, D3 Selection, D3 Transition, Cytoscape.js, Relate WASM and the Relate Node client. Codex assisted with implementation and verification, and OpenAI ImageGen generated the design studies and original archive illustration.

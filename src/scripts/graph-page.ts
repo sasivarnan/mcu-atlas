@@ -118,6 +118,10 @@ function renderNodeFacts(node: GraphNode) {
   } else if (node.kind === 'Title') {
     const title = titles.get(node.id)!;
     facts.append(make('p', 'text-sm text-stone-600', `${title.format} · ${title.year}${title.status ? ' · Officially announced' : ''}`));
+    if (title.source) {
+      const source = catalog.sources[title.source];
+      facts.append(sourceLink(source.label, source.url));
+    }
   } else if (node.kind === 'Episode') {
     const episode = episodes.get(node.id)!;
     const source = catalog.sources[episode.source];
@@ -285,7 +289,8 @@ function matchingNodes() {
   const term = searchField.value.trim().toLowerCase();
   const kind = view === 'catalog' ? filter.value : '';
   return [...nodes].filter(([, node]) => (!kind || node.kind === kind)
-    && (!term || nodeName(node).toLowerCase().includes(term)));
+    && (!term || nodeName(node).toLowerCase().includes(term)
+      || (node.kind === 'Character' && characters.get(node.id)?.subtitle.toLowerCase().includes(term))));
 }
 
 function renderSearchResults() {

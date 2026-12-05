@@ -5,6 +5,7 @@ import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
+import { compareStoryEvents } from '../data/catalog/coverage';
 import { groupEpisodes } from '../data/episode-progress';
 import '../styles/global.css';
 
@@ -12,7 +13,7 @@ const initialArc = catalog.arcs[0];
 const firstEvent = catalog.events[0];
 const firstSource = catalog.sources[firstEvent.source];
 const eventTitles = new Map(catalog.titles.map(title => [title.id, title]));
-const events = [...catalog.events].sort((a, b) => a.order - b.order);
+const events = [...catalog.events].sort(compareStoryEvents);
 const episodesByTitle = groupEpisodes(catalog.episodes);
 const totalTitles = catalog.titles.filter(title => !title.status).length;
 ---

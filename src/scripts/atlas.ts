@@ -121,7 +121,7 @@ function renderRows() {
   rows.sort((a, b) => {
     const first = events.get(a.dataset.row!)!;
     const second = events.get(b.dataset.row!)!;
-    return activeOrder === 'story' ? first.order - second.order
+    return activeOrder === 'story' ? compareStoryEvents(first, second)
       : titles.get(first.title)!.releaseDate.localeCompare(titles.get(second.title)!.releaseDate) || first.order - second.order;
   });
 
@@ -167,9 +167,12 @@ function setPanelFromHash() {
 }
 
 function renderPath(stops: { short: string; event: string }[]) {
-  get('story-path').innerHTML = stops.map((step, index) => `
+  const list = get('story-path');
+  const longArc = stops.length > 5;
+  list.classList.toggle('long-arc', longArc);
+  list.innerHTML = stops.map((step, index) => `
     <li class="relative flex min-w-0 flex-1 flex-col items-center">
-      ${index < stops.length - 1 ? '<span class="absolute top-3 left-1/2 h-px w-full bg-stone-300" aria-hidden="true"></span>' : ''}
+      ${!longArc && index < stops.length - 1 ? '<span class="absolute top-3 left-1/2 h-px w-full bg-stone-300" aria-hidden="true"></span>' : ''}
       <button type="button" class="path-stop z-10 flex min-h-12 w-full flex-col items-center gap-2 px-1 text-center text-xs font-semibold text-stone-800 hover:text-amber-900" data-event-link="${escape(step.event)}" aria-pressed="${step.event === activeEvent}">
         <span class="path-dot mt-1.5 size-3.5 rounded-full border-2 border-stone-400 bg-white ring-2 ring-white"></span>
         <span>${escape(step.short)}</span>
@@ -558,3 +561,4 @@ requestAnimationFrame(() => setTimeout(() => {
     selectArc(selection.arc, event && event.arcs.includes(selection.arc) ? event.id : arcs.get(selection.arc)?.steps[0].event);
   } else void refreshPath();
 }, 0));
+import { compareStoryEvents } from '../data/catalog/coverage';

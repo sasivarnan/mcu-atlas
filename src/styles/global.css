@@ -48,6 +48,22 @@
   @apply border-amber-700 bg-amber-700 ring-amber-200;
 }
 
+#story-path.long-arc {
+  @apply block max-h-64 overflow-y-auto overscroll-contain pr-1;
+}
+
+.long-arc > li {
+  @apply border-b border-stone-100 last:border-0;
+}
+
+.long-arc .path-stop {
+  @apply min-h-11 flex-row gap-3 rounded-sm px-2 text-left text-sm hover:bg-stone-50;
+}
+
+.long-arc .path-dot {
+  @apply mt-0 shrink-0;
+}
+
 .character-card[aria-pressed="true"] {
   @apply border-amber-300 bg-amber-50;
 }

@@ -1,0 +1,22 @@
+import { credit } from "../arc.ts";
+import type { ArcExpansion } from "../arc.ts";
+
+export const defenders: ArcExpansion = {
+  id: "defenders", name: "The Defenders",
+  description: "See the street-level heroes come together against the Hand.",
+  chapters: [
+    {
+      id: "defenders", title: "The Defenders", released: "2017-08-18",
+      format: "Series", short: "The Defenders", when: "Before Civil War", order: 20158,
+      event: "Four New York heroes confront the Hand", location: "New York City",
+      summary: "Matt, Jessica, Luke, and Danny are brought together by cases that point to the same threat beneath New York.",
+      cast: ["matt", "jessica", "luke", "danny", "elektra", "colleen", credit("alexandra", "Alexandra Reid", "Leader of the Hand")],
+      source: { label: "Marvel · The Defenders", url: "https://www.marvel.com/tv-shows/the-defenders/1" },
+      episodeSource: { label: "TVmaze · Marvel's The Defenders episode guide", url: "https://www.tvmaze.com/shows/2176/marvels-the-defenders/episodes" },
+      episodes: [
+        "The H Word", "Mean Right Hook", "Worst Behavior", "Royal Dragon",
+        "Take Shelter", "Ashes, Ashes", "Fish in the Jailhouse", "The Defenders",
+      ],
+    },
+  ],
+};

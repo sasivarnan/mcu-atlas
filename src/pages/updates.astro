@@ -2,6 +2,7 @@
 import Brand from '../components/Brand.astro';
 import Footer from '../components/Footer.astro';
 import { catalog } from '../data/catalog';
+import { mcuTimeline } from '../data/catalog/coverage';
 import '../styles/global.css';
 ---
 <!doctype html>
@@ -28,7 +29,9 @@ import '../styles/global.css';
       <p class="mt-3 text-sm text-stone-600">{catalog.titles.length} titles · {catalog.characters.length} characters · {catalog.events.length} events · {catalog.episodes.length} episodes · {catalog.arcs.length} arcs</p>
       <section class="mt-6 rounded-lg border border-stone-200 bg-white p-4 sm:p-6" aria-labelledby="coverage">
         <h2 id="coverage" class="text-xl font-bold tracking-tight">Coverage and sources</h2>
-        <p class="mt-2 text-sm leading-relaxed text-stone-700">The atlas covers selected story arcs. It records release order separately from story order. Timeline placement stays relative where a source gives no firm date.</p>
+        <p class="mt-2 text-sm leading-relaxed text-stone-700">The atlas includes all {mcuTimeline.length} entries in the October 2026 MCU timeline, plus later releases, announced Avengers films, and related legacy stories. Each story arc identifies its major characters and events. Alternate, animated, and legacy television stories carry their own continuity labels.</p>
+        <p class="mt-2 text-sm leading-relaxed text-stone-700">Release order uses the first US release. Story order follows the published MCU timeline at the title level, with additional continuities listed afterward. Scene-level dates stay relative when the sources give no exact date.</p>
+        <p class="mt-2 text-sm leading-relaxed text-stone-700"><a class="font-semibold text-amber-900 underline underline-offset-4" href="https://www.marvel.com/articles/movies/mcu-timeline-order-disney-plus">Marvel timeline</a> · <a class="font-semibold text-amber-900 underline underline-offset-4" href="https://www.disneyplus.com/explore/articles/marvel-movies-in-order">Disney+ release guide</a></p>
         <dl class="mt-3 grid gap-2.5 text-sm text-stone-700">
           <div><dt class="font-semibold">Shown on screen</dt><dd>Supported by a released film or episode, with a scene or episode label.</dd></div>
           <div><dt class="font-semibold">Officially announced</dt><dd>Supported by a studio statement about a future release.</dd></div>
@@ -39,6 +42,7 @@ import '../styles/global.css';
       <section class="mt-6" aria-labelledby="history">
         <h2 id="history" class="text-xl font-bold tracking-tight">Release history</h2>
         <ol class="mt-3 divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white text-sm">
+          <li class="p-4 sm:p-5"><h3 class="font-bold">Catalog v4 · December 5, 2026</h3><p class="mt-1.5 leading-relaxed text-stone-700">Expanded the film, season, short, and special coverage, including the Defenders, Marvel Animation, and legacy crossover stories. Added episode guides, key story events, and links between arcs.</p></li>
           <li class="p-4 sm:p-5"><h3 class="font-bold">Catalog v3 · December 5, 2026</h3><p class="mt-1.5 leading-relaxed text-stone-700">Added the Wanda, Agatha &amp; Vision and Quantum Realm arcs. Track individual episodes of Loki, The Falcon and The Winter Soldier, WandaVision, and Agatha All Along. The spoiler shield can now unlock linked scenes one episode at a time.</p></li>
           <li class="p-4 sm:p-5"><h3 class="font-bold">Catalog v2 · December 5, 2026</h3><p class="mt-1.5 leading-relaxed text-stone-700">Added Avengers, Thunderbolts, and Wakanda &amp; Talokan coverage, separated the two Loki entries, and added source-linked paths between arcs. Added a cross-tab watch history sync.</p></li>
           <li class="p-4 sm:p-5"><h3 class="font-bold">Catalog v1 · December 5, 2026</h3><p class="mt-1.5 leading-relaxed text-stone-700">Published the Loki, Fantastic Four, and X-Men arcs and the catalog graph explorer.</p></li>

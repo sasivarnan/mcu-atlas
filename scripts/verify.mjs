@@ -8,6 +8,9 @@ import { catalogStatements } from '../src/data/graph.ts';
 import { catalogWatchList, rememberWatch, watchedList } from '../src/scripts/watch-state.ts';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { verifyCatalog } from './verify-catalog.mjs';
+
+verifyCatalog(catalog);
 
 const astroRoot = resolve('node_modules/astro');
 const astroPackage = JSON.parse(await readFile(resolve(astroRoot, 'package.json'), 'utf8'));
@@ -75,11 +78,15 @@ assert.deepEqual(new Set(result.edges.map(({fromKind, fromId, relation, toKind, 
 assert(!result.nodes.some(node => node.kind === 'Viewer'));
 assert(!result.edges.some(edge => edge.relation === 'WATCHED'));
 assert.equal((await request({ type: 'path', arc: 'loki' })).stops[0].title, 'avengers');
+for (const arc of catalog.arcs) {
+  const path = await request({ type: 'path', arc: arc.id });
+  assert.deepEqual(path.stops.map(stop => [stop.title, stop.event]), arc.steps.map(step => [step.title, step.event]), arc.id);
+}
 await request({ type: 'init', catalogOnly: false, watched: ['avengers'] });
 assert.equal((await request({ type: 'path', arc: 'loki' })).stops[0].watched, true);
 await request({ type: 'watch', id: 'endgame', watched: true });
 assert.equal((await request({ type: 'path', arc: 'loki' })).stops[1].watched, true);
-assert.equal((await request({ type: 'path', arc: 'fantastic' })).crossovers[0].arc, 'xmen');
+assert((await request({ type: 'path', arc: 'fantastic' })).crossovers.some(({ arc }) => arc === 'xmen'));
 assert.equal((await request({ type: 'event', id: 'new-york' })).name, 'Battle of New York');
 const lokiEpisodes = catalog.episodes.filter(episode => episode.title === 'loki1');
 await request({ type: 'watch', id: lokiEpisodes[0].id, watched: true });
@@ -93,6 +100,9 @@ const crossover = await request({ type: 'route', from: 'Title:first-steps', to: 
 assert(!crossover.hidden);
 assert.deepEqual(crossover.route.nodes.map(node => node.id), ['first-steps', 'fantastic-team', 'crossover', 'doomsday']);
 assert.equal(crossover.route.edges[1].status, 'Officially announced');
+const streetLevel = await request({ type: 'route', from: 'Title:hawkeye', to: 'Title:echo', blocked: [] });
+assert.deepEqual(streetLevel.route.nodes.map(node => node.id), ['hawkeye', 'hawkeye-opening', 'echo-opening', 'echo']);
+assert.equal(streetLevel.route.edges[1].source, 'release-echo');
 const hidden = await request({ type: 'route', from: 'Title:endgame', to: 'Title:loki1', blocked: ['escape','tva','time-heist','tva-2'] });
 assert(!hidden.route && hidden.hidden);
 console.log('Relate found a sourced crossover and withheld an unwatched spoiler path.');
@@ -139,11 +149,12 @@ try {
   const migration = Database.open(destination).connect();
   for (const { cypher, params } of catalogStatements(legacy)) migration.query(cypher, params);
   migration.query("CREATE (:Viewer {id: 'local'})");
-  migration.query("MATCH (v:Viewer {id: 'local'}), (t:Title) WHERE t.id IN ['endgame', 'loki1'] CREATE (v)-[:WATCHED]->(t)");
+  migration.query("MATCH (v:Viewer {id: 'local'}), (t:Title) WHERE t.id IN ['endgame', 'loki1', 'visionquest'] CREATE (v)-[:WATCHED]->(t)");
   for (const { cypher, params } of catalogStatements(catalog)) migration.query(cypher, params);
   assert.equal(Number(migration.query("MATCH (:Title {id: 'retired-test'}) RETURN count(*) AS n").single().n), 0);
   assert.equal(migration.query("MATCH (:Viewer {id: 'local'})-[:WATCHED]->(title:Title) RETURN title.id AS id").single().id, 'endgame');
   assert.equal(Number(migration.query("MATCH (:Viewer {id: 'local'})-[:WATCHED]->(episode:Episode)-[:EPISODE_OF]->(:Title {id: 'loki1'}) RETURN count(episode) AS n").single().n), lokiEpisodes.length);
+  assert.equal(Number(migration.query("MATCH (:Viewer {id: 'local'})-[:WATCHED]->(episode:Episode)-[:EPISODE_OF]->(:Title {id: 'visionquest'}) RETURN count(episode) AS n").single().n), 8);
   assert.equal(Number(migration.query("MATCH (c:Catalog) RETURN c.version AS version").single().version), catalog.version);
   console.log('Verified persisted native snapshot, catalog migration, and watch preference reconciliation.');
 } finally {

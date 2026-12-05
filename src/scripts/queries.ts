@@ -1,11 +1,9 @@
-export const pathQuery = `MATCH (:Arc {id: $arc})-[:STARTS_AT]->(first:Step)
-MATCH path = (first)-[:NEXT*0..8]->(step:Step)
-MATCH (step)-[:RECOMMENDS]->(title:Title)
+export const pathQuery = `MATCH (step:Step {arc: $arc})-[:RECOMMENDS]->(title:Title)
 MATCH (step)-[:SHOWS]->(event:Event)-[:SUPPORTED_BY]->(source:Source)
 OPTIONAL MATCH (:Viewer {id: 'local'})-[view:WATCHED]->(title)
 OPTIONAL MATCH (episode:Episode)-[:EPISODE_OF]->(title)
 OPTIONAL MATCH (:Viewer {id: 'local'})-[episodeView:WATCHED]->(episode)
-WITH length(path) AS position, step.short AS short, step.reason AS reason,
+WITH step.index AS position, step.short AS short, step.reason AS reason,
      title.id AS title, title.name AS titleName, title.status AS status,
      event.id AS event, source.label AS sourceLabel, source.url AS sourceUrl,
      view IS NOT NULL AS titleWatched, count(episode) AS episodeCount, count(episodeView) AS episodesWatched
@@ -53,12 +51,10 @@ export type CharacterEvidence = {
   events: string[];
 };
 
-export const crossoverQuery = `MATCH (current:Arc {id: $arc})-[:STARTS_AT]->(start:Step)
-MATCH (start)-[:NEXT*0..8]->(:Step)-[:RECOMMENDS]->(shared:Title)
-MATCH (other:Arc)-[:STARTS_AT]->(otherStart:Step)
-MATCH (otherStart)-[:NEXT*0..8]->(step:Step)-[:RECOMMENDS]->(shared)
+export const crossoverQuery = `MATCH (:Step {arc: $arc})-[:RECOMMENDS]->(shared:Title)<-[:RECOMMENDS]-(step:Step)
 MATCH (step)-[:SHOWS]->(event:Event)-[:SUPPORTED_BY]->(:Source)
-WHERE other.id <> current.id
+MATCH (other:Arc)
+WHERE other.id = step.arc AND other.id <> $arc
 RETURN DISTINCT other.id AS arc, other.name AS arcName,
        shared.name AS titleName, event.id AS event
 ORDER BY arcName, titleName`;
