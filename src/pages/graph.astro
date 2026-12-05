@@ -7,7 +7,7 @@ import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
 import { catalogNodes, edgeKey, kinds, nodeKey, projectCatalog } from '../data/graph';
 import { arrangeGraph } from '../data/graph-layout';
-import { graphColorVariables, graphNodeSize, isGraphLandmark } from '../data/graph-visuals';
+import { graphMarkers, isGraphLandmark, isGraphReferenceEdge } from '../data/graph-visuals';
 import '../styles/global.css';
 
 const { records, edges } = projectCatalog(catalog);
@@ -67,34 +67,39 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
           </select>
         </div>
 
-        <div class="relative isolate h-[min(58svh,36rem)] min-h-88 overflow-hidden bg-stone-950 sm:h-[min(66svh,42rem)]" id="graph-viewport">
+        <div class="relative isolate h-[min(58svh,36rem)] min-h-88 overflow-hidden bg-(--graph-surface) sm:h-[min(66svh,42rem)]" id="graph-viewport">
           <svg id="graph-preview" class="absolute inset-0 size-full" viewBox={viewBox} role="img" aria-label="Atlas network showing all catalog nodes and connections">
+            <defs>
+              {Object.entries(graphMarkers).map(([kind, marker]) => <symbol id={`graph-marker-${kind}`} viewBox="0 0 10 10"><path d={marker.path} /></symbol>)}
+            </defs>
             {edges.map(edge => {
               const start = positions[nodeKey(edge.fromKind, edge.fromId)];
               const end = positions[nodeKey(edge.toKind, edge.toId)];
-              return <line data-graph-edge={edgeKey(edge)} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="var(--graph-edge)" stroke-width="1.35" opacity="0.75" />;
+              const reference = isGraphReferenceEdge(edge);
+              return <line data-graph-edge={edgeKey(edge)} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={reference ? 'var(--graph-reference-edge)' : 'var(--graph-edge)'} stroke-width={reference ? 1.25 : 1.8} />;
             })}
             {nodes.map(node => {
               const key = nodeKey(node.kind, node.id);
               const position = positions[key];
+              const { color, size } = graphMarkers[node.kind];
               return <g data-graph-node={key} data-x={position.x} data-y={position.y}>
-                <circle cx={position.x} cy={position.y} r={graphNodeSize(node) / 2} fill={`var(${graphColorVariables[node.kind]})`} />
-                {isGraphLandmark(node) && <text x={position.x} y={position.y + 26} text-anchor="middle" fill="var(--graph-label)" font-size="13" font-weight="600">{node.name}</text>}
+                <use href={`#graph-marker-${node.kind}`} x={position.x - size / 2} y={position.y - size / 2} width={size} height={size} fill={`var(${color})`} />
+                {isGraphLandmark(node) && <text class="hidden sm:block" x={position.x} y={position.y + size / 2 + 23} text-anchor="middle" fill="var(--graph-label)" stroke="var(--graph-surface)" stroke-width="4" paint-order="stroke" font-size="19" font-weight="600">{node.name}</text>}
               </g>;
             })}
           </svg>
           <div id="graph-canvas" aria-label="Story graph canvas" tabindex="-1" class="absolute inset-0 size-full"></div>
-          <div class="absolute right-3 bottom-3 z-1 flex items-center overflow-hidden rounded-md border border-stone-700 bg-stone-900 text-stone-100" aria-label="Zoom controls">
-            <button type="button" data-zoom="out" aria-label="Zoom out" class="size-11 border-r border-stone-700 text-lg hover:bg-stone-800 disabled:text-stone-600" disabled>−</button>
-            <button type="button" data-zoom="in" aria-label="Zoom in" class="size-11 border-r border-stone-700 text-lg hover:bg-stone-800 disabled:text-stone-600" disabled>+</button>
-            <button type="button" data-zoom="fit" class="min-h-11 px-3 text-xs font-semibold hover:bg-stone-800 disabled:text-stone-600" disabled>Fit all</button>
+          <div class="absolute right-3 bottom-3 z-1 flex items-center overflow-hidden rounded-md border border-stone-300 bg-white text-stone-800" aria-label="Zoom controls">
+            <button type="button" data-zoom="out" aria-label="Zoom out" class="size-11 border-r border-stone-200 text-lg hover:bg-stone-100 disabled:text-stone-400" disabled>−</button>
+            <button type="button" data-zoom="in" aria-label="Zoom in" class="size-11 border-r border-stone-200 text-lg hover:bg-stone-100 disabled:text-stone-400" disabled>+</button>
+            <button type="button" data-zoom="fit" class="min-h-11 px-3 text-xs font-semibold hover:bg-stone-100 disabled:text-stone-400" disabled>Fit all</button>
           </div>
         </div>
 
-        <ul class="flex flex-wrap gap-x-4 gap-y-1.5 px-3 py-3.5 text-xs text-stone-700 sm:px-4" aria-label="Node colors">
-          {Object.entries(kinds).map(([key, kind]) => <li class="flex items-center gap-1.5">
-            <span aria-hidden="true" class="size-2.5 rounded-full ring-1 ring-stone-950/15" style={`background-color: var(${graphColorVariables[key as keyof typeof kinds]})`}></span>
-            {kind.plural}
+        <ul class="flex flex-wrap gap-x-4 gap-y-2 border-t border-stone-200 px-3 py-3.5 text-xs font-medium text-stone-700 sm:px-4" aria-label="Node types">
+          {Object.entries(graphMarkers).map(([key, marker]) => <li class="flex items-center gap-1.5">
+            <svg aria-hidden="true" viewBox="0 0 10 10" class="size-2.5" fill={`var(${marker.color})`}><path d={marker.path} /></svg>
+            {kinds[key as keyof typeof kinds].plural}
           </li>)}
         </ul>
       </section>
