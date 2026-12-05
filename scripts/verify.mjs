@@ -23,17 +23,25 @@ const build = spawnSync(process.execPath, [astro, 'build'], {
 if (build.status !== 0) process.exit(build.status ?? 1);
 
 const root = resolve('dist');
+const base = (process.env.MCU_ATLAS_BASE_PATH ?? '/').replace(/\/?$/, '/');
 const home = await readFile(resolve(root, 'index.html'), 'utf8');
 const graph = await readFile(resolve(root, 'graph/index.html'), 'utf8');
 const pathPage = await readFile(resolve(root, 'paths/index.html'), 'utf8');
+const demo = await readFile(resolve(root, 'demo/index.html'), 'utf8');
+const updates = await readFile(resolve(root, 'updates/index.html'), 'utf8');
 assert(pathPage.includes('id="path-form"') && pathPage.includes('aria-label="Example paths"'));
-assert(!home.includes('href="/paths/"') && !home.includes('id="inspector"'));
+assert(!home.includes(`href="${base}paths/"`) && !home.includes('id="inspector"'));
 const timelinePanel = home.slice(home.indexOf('<section id="timeline"'), home.indexOf('<section id="characters"'));
 assert(timelinePanel.includes('id="open-watch-order"') && timelinePanel.includes('id="watch-next-title"'));
 assert.equal((home.match(/<dialog /g) ?? []).length, 1);
 assert(home.includes('id="watch-order-panel"') && home.includes('id="atlas-sheet-back"'));
-assert(graph.includes('aria-label="Graph tools"') && graph.includes('href="/paths/"'));
-assert(pathPage.includes('aria-label="Graph tools"') && pathPage.includes('href="/graph/?view=map"'));
+assert(graph.includes('aria-label="Graph tools"') && graph.includes(`href="${base}paths/"`));
+assert(pathPage.includes('aria-label="Graph tools"') && pathPage.includes(`href="${base}graph/?view=map"`));
+for (const page of [home, graph, pathPage, demo, updates]) {
+  for (const [, url] of page.matchAll(/\b(?:href|src)="(\/(?!\/)[^"]*)"/g)) assert(url.startsWith(base), url);
+}
+assert(demo.includes(`src="${base}demo.mp4"`));
+assert(updates.includes(`href="${base}catalog.rl"`));
 for (const page of [graph, pathPage]) {
   assert(page.includes('>Story graph</h1>') && page.includes('aria-label="Story graph workspace"'));
 }
@@ -42,9 +50,9 @@ const worker = manifest.find(name => /^graph\.worker-.*\.js$/.test(name));
 assert(worker);
 assert(home.includes('id="open-quick-tour" type="button" aria-label="Quick tour"'));
 assert(manifest.some(name => /^quick-tour\..*\.js$/.test(name)));
-assert(!home.includes('/_astro/quick-tour.'));
-assert(home.includes('href="/graph/"'));
-assert(home.includes('alt=""') && home.includes('src="/favicon.svg"'));
+assert(!home.includes(`${base}_astro/quick-tour.`));
+assert(home.includes(`href="${base}graph/"`));
+assert(home.includes('alt=""') && home.includes(`src="${base}favicon.svg"`));
 assert(graph.includes('aria-current="page">Graph'));
 assert(graph.includes('id="graph-canvas"') && graph.includes('<svg id="graph-preview"'));
 assert(graph.includes('<dialog id="graph-details"') && home.includes('<dialog id="atlas-details"'));
@@ -73,8 +81,10 @@ globalThis.self = {
 };
 globalThis.fetch = async resource => {
   const pathname = new URL(resource, self.location.origin).pathname;
-  assert(pathname === '/catalog.json' || pathname.startsWith('/_astro/'));
-  const file = await readFile(resolve(root, pathname.slice(1)));
+  assert(pathname.startsWith(base), pathname);
+  const asset = pathname.slice(base.length);
+  assert(asset === 'catalog.json' || asset.startsWith('_astro/'), asset);
+  const file = await readFile(resolve(root, asset));
   return new Response(file, { headers: { 'Content-Type': pathname.endsWith('.wasm') ? 'application/wasm' : 'application/json' } });
 };
 await import(pathToFileURL(resolve(root, '_astro', worker)).href);

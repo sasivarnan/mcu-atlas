@@ -2,6 +2,7 @@ import init, { RelateDb } from '@relate/relate-wasm';
 import wasmUrl from '@relate/relate-wasm/relate_bg.wasm?url';
 import type { Catalog } from '../data/catalog';
 import { catalogLabels, catalogRelations, catalogStatements } from '../data/graph';
+import { sitePath } from '../site-path';
 import type { GraphMode } from './graph-client';
 import { catchUpQuery, characterQuery, crossoverQuery, eventQuery, pathQuery, storyRouteQuery, type StoryRoute, type StoryRouteResult } from './queries';
 
@@ -45,7 +46,7 @@ function watch(id: string, watched: boolean) {
 }
 
 async function connect(watched: string[], mode: GraphMode) {
-  const catalogRequest = fetch(new URL('/catalog.json', scope.location.origin), { cache: 'no-cache' }).then(response => {
+  const catalogRequest = fetch(new URL(sitePath('catalog.json'), scope.location.origin), { cache: 'no-cache' }).then(response => {
     if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
     return response.json() as Promise<Catalog>;
   });

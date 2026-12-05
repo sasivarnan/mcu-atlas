@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const path = '/paths/?from=Title%3Aendgame&to=Title%3Aloki1';
+const path = 'paths/?from=Title%3Aendgame&to=Title%3Aloki1';
 const slow4G = {
   offline: false,
   latency: 150,

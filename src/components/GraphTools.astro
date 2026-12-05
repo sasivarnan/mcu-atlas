@@ -1,12 +1,14 @@
 ---
+import { sitePath } from '../site-path';
+
 const { current = 'graph' } = Astro.props;
 const onPath = current === 'path';
 ---
 <div class="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-stone-100 p-1" role="group" aria-label="Graph tools">
   {onPath ? (
     <>
-      <a class="graph-view-button" href="/graph/">Full catalog</a>
-      <a class="graph-view-button" href="/graph/?view=map">Crossover map</a>
+      <a class="graph-view-button" href={sitePath('graph/')}>Full catalog</a>
+      <a class="graph-view-button" href={sitePath('graph/?view=map')}>Crossover map</a>
     </>
   ) : (
     <>
@@ -14,5 +16,5 @@ const onPath = current === 'path';
       <button type="button" class="graph-view-button" data-graph-view="map" aria-controls="crossover-panel" aria-pressed="false">Crossover map</button>
     </>
   )}
-  <a class="graph-view-button" href="/paths/" aria-current={onPath ? 'page' : undefined}>Find a path</a>
+  <a class="graph-view-button" href={sitePath('paths/')} aria-current={onPath ? 'page' : undefined}>Find a path</a>
 </div>

@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const testUrl = process.env.MCU_ATLAS_TEST_URL;
-const baseURL = testUrl ?? 'http://127.0.0.1:4328';
+const basePath = process.env.MCU_ATLAS_BASE_PATH ?? '/';
+const baseURL = (testUrl ?? `http://127.0.0.1:4328${basePath}`).replace(/\/?$/, '/');
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
 
 export default defineConfig({

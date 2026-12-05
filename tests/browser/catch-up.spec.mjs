@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('finds an endpoint and unlocks a sourced path in a fresh mobile profile', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Graph' }).click();
   await page.getByRole('link', { name: 'Find a path', exact: true }).click();
 

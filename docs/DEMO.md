@@ -4,7 +4,7 @@
 MCU atlas helps returning MCU fans trace a story across titles and identify what to watch next. Every connection is backed by a film, episode, or studio source. The spoiler shield uses the fan’s watch progress to decide what can be shown.
 
 **Working demo**  
-[Watch and browse](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/) · [Find a path](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/paths/) · [Explore the graph](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/graph/) · [Watch the 85-second demo](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo/)
+[Watch and browse](https://sasivarnan.github.io/mcu-atlas/) · [Find a path](https://sasivarnan.github.io/mcu-atlas/paths/) · [Explore the graph](https://sasivarnan.github.io/mcu-atlas/graph/) · [Watch the 85-second demo](https://sasivarnan.github.io/mcu-atlas/demo/)
 
 **How Relate is used**  
 Relate WASM runs inside a browser Web Worker. Parameterized Cypher finds a path across event, title, and character relationships. A blocked-event set excludes unwatched spoilers before selecting a path. When all routes are blocked, a second query returns the fewest distinct titles or episodes needed to unlock a path of up to seven connections, leaving the hidden events and sources in the worker. Cypher also finds crossover titles and joins watched status to a curated arc. The atlas persists watch state to an origin-private Relate store. The read-only [fixture](../examples/mcu-atlas.rl) is a portable snapshot of the same public catalog and contains no user data.
@@ -26,7 +26,7 @@ Astro, TypeScript, Tailwind CSS v4, D3 Force for layout, D3 Selection and D3 Tra
 | 1:07 | Focus on a node and switch between direct links and two hops. |
 | 1:15 | See the Cypher query that Relate runs in the browser worker. |
 
-The [captioned walkthrough](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo/) is made from live app captures. Download the [MP4](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/demo.mp4) or the [graph screenshot](https://continuity-mcu-atlas.sasivarnan.chatgpt.site/graph-screenshot.jpg) for the submission.
+The [captioned walkthrough](https://sasivarnan.github.io/mcu-atlas/demo/) is made from live app captures. Download the [MP4](https://sasivarnan.github.io/mcu-atlas/demo.mp4) or the [graph screenshot](https://sasivarnan.github.io/mcu-atlas/graph-screenshot.jpg) for the submission.
 
 ## Submission items
 

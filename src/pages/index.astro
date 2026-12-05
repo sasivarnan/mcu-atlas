@@ -7,6 +7,7 @@ import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
 import { compareStoryEvents } from '../data/catalog/coverage';
 import { groupEpisodes } from '../data/episode-progress';
+import { sitePath } from '../site-path';
 import '../styles/global.css';
 
 const initialArc = catalog.arcs[0];
@@ -24,7 +25,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Follow MCU characters, events and timelines with a spoiler-aware watchlist and sources for every connection." />
     <meta name="theme-color" content="white" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href={sitePath('favicon.svg')} type="image/svg+xml" />
     <title>MCU atlas · Story tracker</title>
   </head>
   <body class="min-h-screen">
@@ -36,7 +37,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
           <a class="nav-tab" data-nav="timeline" aria-current="page" href="#timeline">Timeline</a>
           <a class="nav-tab" data-nav="characters" href="#characters">Characters</a>
           <a class="nav-tab" data-nav="watchlist" href="#watchlist">Watchlist</a>
-          <a class="nav-tab" href="/graph/">Graph</a>
+          <a class="nav-tab" href={sitePath('graph/')}>Graph</a>
         </nav>
         <div class="col-span-2 col-start-1 row-start-3 flex min-w-0 gap-1 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:w-full lg:max-w-96 lg:justify-self-end">
           <form id="search-form" role="search" class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-stone-300 bg-white px-3 focus-within:border-amber-700">
@@ -157,7 +158,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
         <div id="search-items" class="catalog-scroll mt-4" data-catalog-scroll role="region" aria-labelledby="search-title" tabindex="0"></div>
       </section>
       <Footer>
-        <a href="/updates/" class="underline underline-offset-4">Catalog updates</a>
+        <a href={sitePath('updates/')} class="underline underline-offset-4">Catalog updates</a>
         <span>{catalog.titles.length} titles · {catalog.characters.length} characters · {catalog.events.length} events</span>
       </Footer>
     </main>

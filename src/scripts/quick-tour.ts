@@ -1,6 +1,7 @@
 import { driver, type DriveStep } from 'driver.js';
 import driverStyles from 'driver.js/dist/driver.css?inline';
 import tourStyles from '../styles/quick-tour.css?inline';
+import { sitePath } from '../site-path';
 
 const stylesheet = document.createElement('style');
 stylesheet.textContent = [driverStyles, tourStyles].join('\n');
@@ -33,10 +34,10 @@ const tourSteps: DriveStep[] = [
     },
   },
   {
-    element: 'nav[aria-label="Main navigation"] [href="/graph/"]',
+    element: `nav[aria-label="Main navigation"] [href="${sitePath('graph/')}"]`,
     popover: {
       title: 'Follow a connection',
-      description: 'Explore crossovers in Graph, or <a class="font-semibold underline underline-offset-4" href="/paths/">find a path</a> to see what connects two stories and what to watch next.',
+      description: `Explore crossovers in Graph, or <a class="font-semibold underline underline-offset-4" href="${sitePath('paths/')}">find a path</a> to see what connects two stories and what to watch next.`,
       side: 'bottom',
     },
   },

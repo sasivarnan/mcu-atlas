@@ -3,6 +3,7 @@ import Brand from './Brand.astro';
 import Footer from './Footer.astro';
 import GraphTools from './GraphTools.astro';
 import SpoilerToggle from './SpoilerToggle.astro';
+import { sitePath } from '../site-path';
 import '../styles/global.css';
 
 interface Props {
@@ -21,7 +22,7 @@ const onPath = current === 'path';
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="theme-color" content="white" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href={sitePath('favicon.svg')} type="image/svg+xml" />
     <title>{title} · MCU atlas</title>
   </head>
   <body class="min-h-screen">
@@ -30,10 +31,10 @@ const onPath = current === 'path';
       <div class="mx-auto flex max-w-360 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-7 lg:flex-nowrap lg:gap-x-7 lg:py-3.5 xl:px-10">
         <Brand />
         <nav class="graph-nav order-3 flex w-full gap-1 border-t border-stone-100 pt-2 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
-          <a class="nav-tab" href="/#timeline">Timeline</a>
-          <a class="nav-tab" href="/#characters">Characters</a>
-          <a class="nav-tab" href="/#watchlist">Watchlist</a>
-          <a class="nav-tab" href="/graph/" aria-current={onPath ? 'location' : 'page'}>Graph</a>
+          <a class="nav-tab" href={sitePath('#timeline')}>Timeline</a>
+          <a class="nav-tab" href={sitePath('#characters')}>Characters</a>
+          <a class="nav-tab" href={sitePath('#watchlist')}>Watchlist</a>
+          <a class="nav-tab" href={sitePath('graph/')} aria-current={onPath ? 'location' : 'page'}>Graph</a>
         </nav>
         <div class="ml-auto"><SpoilerToggle /></div>
       </div>
@@ -55,7 +56,7 @@ const onPath = current === 'path';
         <slot />
       </section>
 
-      <Footer><a href="/updates/" class="underline underline-offset-4">Catalog updates</a></Footer>
+      <Footer><a href={sitePath('updates/')} class="underline underline-offset-4">Catalog updates</a></Footer>
     </main>
     <slot name="page-end" />
   </body>

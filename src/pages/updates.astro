@@ -3,6 +3,7 @@ import Brand from '../components/Brand.astro';
 import Footer from '../components/Footer.astro';
 import { catalog } from '../data/catalog';
 import { mcuTimeline } from '../data/catalog/coverage';
+import { sitePath } from '../site-path';
 import '../styles/global.css';
 ---
 <!doctype html>
@@ -11,7 +12,7 @@ import '../styles/global.css';
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="MCU atlas’s catalog coverage, source policy and release notes." />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href={sitePath('favicon.svg')} type="image/svg+xml" />
     <title>Catalog updates · MCU atlas</title>
   </head>
   <body class="min-h-screen">
@@ -19,8 +20,8 @@ import '../styles/global.css';
       <div class="mx-auto flex max-w-360 items-center justify-between gap-4 px-4 py-3 sm:px-7 xl:px-10">
         <Brand />
         <nav class="flex gap-1" aria-label="Main navigation">
-          <a class="nav-tab" href="/">Timeline</a>
-          <a class="nav-tab" href="/graph/">Graph</a>
+          <a class="nav-tab" href={sitePath()}>Timeline</a>
+          <a class="nav-tab" href={sitePath('graph/')}>Graph</a>
         </nav>
       </div>
     </header>
@@ -38,7 +39,7 @@ import '../styles/global.css';
           <div><dt class="font-semibold">Officially announced</dt><dd>Supported by a studio statement about a future release.</dd></div>
           <div><dt class="font-semibold">Editorial connection</dt><dd>A suggested connection between sourced entries.</dd></div>
         </dl>
-        <a href="/catalog.rl" download="mcu-atlas.rl" class="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-amber-900 underline underline-offset-4">Download the Relate catalog</a>
+        <a href={sitePath('catalog.rl')} download="mcu-atlas.rl" class="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-amber-900 underline underline-offset-4">Download the Relate catalog</a>
       </section>
       <section class="mt-6" aria-labelledby="history">
         <h2 id="history" class="text-xl font-bold tracking-tight">Release history</h2>

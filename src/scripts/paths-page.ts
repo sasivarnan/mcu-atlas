@@ -3,6 +3,7 @@ import type { Event } from '../data/catalog';
 import { groupEpisodes, hasWatchedTitle } from '../data/episode-progress';
 import { catalogNodes, displayNode, kinds, nodeKey, projectCatalog, shareKey, type Kind } from '../data/graph';
 import { graphMarkers, markerPaint } from '../data/graph-visuals';
+import { sitePath } from '../site-path';
 import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
 import type { StoryRoute, StoryRouteResult } from './queries';
@@ -192,7 +193,7 @@ function renderRoute(route: StoryRoute, options: StoryRoute[], compareOpen = fal
       row.append(proof);
     }
     const node = tag('a', 'relative flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-slate-50 hover:border-sky-300 hover:text-sky-200');
-    node.href = `/graph/?node=${encodeURIComponent(shareKey(keys[index]))}`;
+    node.href = sitePath(`graph/?node=${encodeURIComponent(shareKey(keys[index]))}`);
     node.append(
       routeMarker(step.kind),
       tag('span', 'min-w-0 font-bold', label(keys[index])),
@@ -274,7 +275,7 @@ function renderCatchUp(watchUnits: string[]) {
 
   const actions = tag('div', 'mt-3 flex flex-wrap gap-2');
   const watch = tag('a', routeAction, 'Open watchlist');
-  watch.href = '/#watchlist';
+  watch.href = sitePath('#watchlist');
   actions.append(watch);
   if (!simulation) {
     const example = tag('button', routeAction, 'Try a sample watch history');
