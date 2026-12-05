@@ -2,7 +2,7 @@
 
 Find out how two MCU stories connect and what to watch next. MCU atlas is an unofficial fan atlas for viewers catching up across films and series.
 
-[Live atlas](https://sasivarnan.github.io/mcu-atlas/) · [Find a path](https://sasivarnan.github.io/mcu-atlas/paths/) · [Catalog updates](https://sasivarnan.github.io/mcu-atlas/updates/) · [Devpost demo](https://sasivarnan.github.io/mcu-atlas/demo/) · [Devpost draft and tool disclosures](docs/DEMO.md)
+[Live atlas](https://sasivarnan.github.io/mcu-atlas/) · [Find a path](https://sasivarnan.github.io/mcu-atlas/paths/) · [Catalog updates](https://sasivarnan.github.io/mcu-atlas/updates/) · [Devpost draft and tool disclosures](docs/DEMO.md)
 
 ## Run
 

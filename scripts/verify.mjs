@@ -27,7 +27,6 @@ const base = (process.env.MCU_ATLAS_BASE_PATH ?? '/').replace(/\/?$/, '/');
 const home = await readFile(resolve(root, 'index.html'), 'utf8');
 const graph = await readFile(resolve(root, 'graph/index.html'), 'utf8');
 const pathPage = await readFile(resolve(root, 'paths/index.html'), 'utf8');
-const demo = await readFile(resolve(root, 'demo/index.html'), 'utf8');
 const updates = await readFile(resolve(root, 'updates/index.html'), 'utf8');
 assert(pathPage.includes('id="path-form"') && pathPage.includes('aria-label="Example paths"'));
 assert(!home.includes(`href="${base}paths/"`) && !home.includes('id="inspector"'));
@@ -37,12 +36,9 @@ assert.equal((home.match(/<dialog /g) ?? []).length, 1);
 assert(home.includes('id="watch-order-panel"') && home.includes('id="atlas-sheet-back"'));
 assert(graph.includes('aria-label="Graph tools"') && graph.includes(`href="${base}paths/"`));
 assert(pathPage.includes('aria-label="Graph tools"') && pathPage.includes(`href="${base}graph/?view=map"`));
-for (const page of [home, graph, pathPage, demo, updates]) {
+for (const page of [home, graph, pathPage, updates]) {
   for (const [, url] of page.matchAll(/\b(?:href|src)="(\/(?!\/)[^"]*)"/g)) assert(url.startsWith(base), url);
 }
-assert(demo.includes(`src="${base}demo.mp4?v=devpost"`));
-assert(demo.includes(`src="${base}demo.en.vtt"`));
-assert((await readFile(resolve(root, 'demo.en.vtt'), 'utf8')).startsWith('WEBVTT'));
 assert(updates.includes(`href="${base}catalog.rl"`));
 for (const page of [graph, pathPage]) {
   assert(page.includes('>Story graph</h1>') && page.includes('aria-label="Story graph workspace"'));
