@@ -37,3 +37,16 @@ export function saveWatchedList(watched: ReadonlySet<string>) {
 export function changedWatch(event: StorageEvent) {
   return event.key?.startsWith(titlePrefix) ? event.key.slice(titlePrefix.length) : null;
 }
+
+export function catalogWatchList(
+  titleIds: Iterable<string>,
+  episodes: { id: string; title: string }[],
+  fallback = readPreference<unknown>(cacheKey, []),
+) {
+  const titles = watchedList(titleIds, fallback);
+  const stored = watchedList(episodes.map(episode => episode.id), fallback);
+  const episodesWatched = episodes.filter(episode =>
+    watchIntent(episode.id) ?? (stored.has(episode.id) || titles.has(episode.title)));
+  for (const episode of episodes) titles.delete(episode.title);
+  return new Set([...titles, ...episodesWatched.map(episode => episode.id)]);
+}

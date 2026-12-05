@@ -5,6 +5,7 @@ import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
+import { groupEpisodes } from '../data/episode-progress';
 import '../styles/global.css';
 
 const initialArc = catalog.arcs[0];
@@ -12,6 +13,7 @@ const firstEvent = catalog.events[0];
 const firstSource = catalog.sources[firstEvent.source];
 const eventTitles = new Map(catalog.titles.map(title => [title.id, title]));
 const events = [...catalog.events].sort((a, b) => a.order - b.order);
+const episodesByTitle = groupEpisodes(catalog.episodes);
 const totalTitles = catalog.titles.filter(title => !title.status).length;
 ---
 <!doctype html>
@@ -106,14 +108,29 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
             <h2 id="watchlist-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Watchlist</h2>
             <p id="watch-progress" class="mt-1 text-sm text-stone-600">0 of {totalTitles} released titles watched</p>
             <ul class="mt-4 divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white">
-              {catalog.titles.map(title => <li data-title-row={title.id} class="flex min-h-16 items-center gap-3 px-3 py-2 sm:px-4">
-                <Icon name="film" class="size-4 shrink-0 text-stone-500" />
-                <div class="min-w-0">
-                  <p class="text-sm font-bold">{title.name}</p>
-                  <p class="mt-0.5 text-xs text-stone-600">{title.format} · {title.year}</p>
-                </div>
-                {title.status ? <span class="ml-auto shrink-0 rounded bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700">Announced</span> : <button class="watch-action ml-auto min-h-10 shrink-0 rounded-md border border-stone-300 px-2.5 text-xs font-semibold text-stone-700 hover:border-amber-700 hover:text-amber-900" type="button" data-watch={title.id} aria-pressed="false">Mark watched</button>}
-              </li>)}
+              {catalog.titles.map(title => {
+                const episodes = episodesByTitle.get(title.id);
+                return <li data-title-row={title.id}>
+                  <div class="flex min-h-16 items-center gap-3 px-3 py-2 sm:px-4">
+                    <Icon name="film" class="size-4 shrink-0 text-stone-500" />
+                    <div class="min-w-0">
+                      <p class="text-sm font-bold">{title.name}</p>
+                      <p class="mt-0.5 text-xs text-stone-600">{title.format} · {title.year}</p>
+                    </div>
+                    {title.status ? <span class="ml-auto shrink-0 rounded bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700">Announced</span>
+                      : <button class="watch-action ml-auto min-h-10 shrink-0 rounded-md border border-stone-300 px-2.5 text-xs font-semibold text-stone-700 hover:border-amber-700 hover:text-amber-900" type="button" data-watch={title.id} aria-pressed="false">{episodes ? 'Mark season watched' : 'Mark watched'}</button>}
+                  </div>
+                  {episodes && <details class="disclosure mx-3 sm:mx-4">
+                    <summary><span>Episodes <span data-episode-progress={title.id} class="ml-1 text-xs font-medium tabular-nums text-stone-600">0/{episodes.length} watched</span></span></summary>
+                    <ol class="disclosure-body divide-y divide-stone-100">
+                      {episodes.map(episode => <li class="flex min-h-12 items-center justify-between gap-3">
+                        <p class="text-sm"><span class="mr-2 text-xs text-stone-500">E{episode.number}</span>{episode.name}</p>
+                        <button type="button" data-watch={episode.id} aria-pressed="false" class="min-h-9 shrink-0 rounded-md border border-stone-300 px-2 text-xs font-semibold text-stone-700 hover:border-amber-700">Mark watched</button>
+                      </li>)}
+                    </ol>
+                  </details>}
+                </li>;
+              })}
             </ul>
           </section>
 
@@ -162,6 +179,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
 
       <Footer>
         <a href="/updates/" class="underline underline-offset-4">Catalog updates</a>
+        <a href="/demo/" class="underline underline-offset-4">Demo</a>
         <span>{catalog.titles.length} titles · {catalog.characters.length} characters · {catalog.events.length} events</span>
       </Footer>
     </main>

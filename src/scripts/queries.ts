@@ -3,10 +3,14 @@ MATCH path = (first)-[:NEXT*0..8]->(step:Step)
 MATCH (step)-[:RECOMMENDS]->(title:Title)
 MATCH (step)-[:SHOWS]->(event:Event)-[:SUPPORTED_BY]->(source:Source)
 OPTIONAL MATCH (:Viewer {id: 'local'})-[view:WATCHED]->(title)
-RETURN length(path) AS position, step.short AS short, step.reason AS reason,
-       title.id AS title, title.name AS titleName, title.status AS status,
-       event.id AS event, source.label AS sourceLabel, source.url AS sourceUrl,
-       view IS NOT NULL AS watched
+OPTIONAL MATCH (episode:Episode)-[:EPISODE_OF]->(title)
+OPTIONAL MATCH (:Viewer {id: 'local'})-[episodeView:WATCHED]->(episode)
+WITH length(path) AS position, step.short AS short, step.reason AS reason,
+     title.id AS title, title.name AS titleName, title.status AS status,
+     event.id AS event, source.label AS sourceLabel, source.url AS sourceUrl,
+     view IS NOT NULL AS titleWatched, count(episode) AS episodeCount, count(episodeView) AS episodesWatched
+RETURN position, short, reason, title, titleName, status, event, sourceLabel, sourceUrl,
+       (titleWatched OR (episodeCount > 0 AND episodeCount = episodesWatched)) AS watched
 ORDER BY position`;
 
 export const eventQuery = `MATCH (event:Event {id: $id})-[:SUPPORTED_BY]->(source:Source)

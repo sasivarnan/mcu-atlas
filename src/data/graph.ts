@@ -3,6 +3,7 @@ import type { Catalog, Narrative } from './catalog';
 export const kinds = {
   Arc: { singular: 'Story arc', plural: 'Story arcs' },
   Title: { singular: 'Title', plural: 'Titles' },
+  Episode: { singular: 'Episode', plural: 'Episodes' },
   Character: { singular: 'Character', plural: 'Characters' },
   Event: { singular: 'Event', plural: 'Events' },
   Source: { singular: 'Source', plural: 'Sources' },
@@ -16,6 +17,8 @@ export const relations = {
   SHOWS: 'points to',
   SUPPORTED_BY: 'supported by',
   PRESENTED_IN: 'presented in',
+  EPISODE_OF: 'episode of',
+  DEPICTED_IN: 'shown in episode',
   INVOLVES: 'involves',
   CONNECTS: 'connects to',
 } as const;
@@ -54,7 +57,8 @@ export function projectCatalog(catalog: Catalog) {
   const steps = catalog.arcs.flatMap(arc => arc.steps.map((step, index) => ({
     ...step, id: `${arc.id}:${index}`, arc: arc.id, index,
   })));
-  const records = { Arc: arcs, Title: titles, Character: characters, Event: events, Source: sources, Step: steps };
+  const episodes = catalog.episodes.map(episode => ({ ...episode, status: 'released' }));
+  const records = { Arc: arcs, Title: titles, Episode: episodes, Character: characters, Event: events, Source: sources, Step: steps };
   const edges: GraphEdge[] = [];
 
   function connect(fromKind: Kind, fromId: string, relation: Relation, toKind: Kind, toId: string) {
@@ -64,7 +68,12 @@ export function projectCatalog(catalog: Catalog) {
   for (const event of catalog.events) {
     connect('Event', event.id, 'SUPPORTED_BY', 'Source', event.source);
     connect('Event', event.id, 'PRESENTED_IN', 'Title', event.title);
+    if (event.episode) connect('Event', event.id, 'DEPICTED_IN', 'Episode', event.episode);
     for (const character of event.characters) connect('Event', event.id, 'INVOLVES', 'Character', character);
+  }
+  for (const episode of episodes) {
+    connect('Episode', episode.id, 'EPISODE_OF', 'Title', episode.title);
+    connect('Episode', episode.id, 'SUPPORTED_BY', 'Source', episode.source);
   }
   for (const character of characters) connect('Character', character.id, 'SUPPORTED_BY', 'Source', character.source);
   for (const step of steps) {
@@ -89,18 +98,21 @@ export function catalogNodes(records: ReturnType<typeof projectCatalog>['records
   const sourceSpoilers = new Map(records.Source.map(({ id }) => {
     const events = records.Event.filter(event => event.source === id);
     const publicReference = records.Character.some(character => character.source === id)
-      || events.some(event => !event.spoiler);
-    return [id, publicReference ? [] : [...new Set(events.map(event => event.title))]];
+      || records.Episode.some(episode => episode.source === id) || events.some(event => !event.spoiler);
+    return [id, publicReference ? [] : [...new Set(events.map(event => event.episode ?? event.title))]];
   }));
 
   return [
     ...records.Arc.map(({ id, name }) => ({ id, name, kind: 'Arc' as const })),
     ...records.Title.map(({ id, name }) => ({ id, name, kind: 'Title' as const })),
+    ...records.Episode.map(({ id, name, number, title }) => ({
+      id, name: `${titles.get(title)} · E${number} ${name}`, kind: 'Episode' as const,
+    })),
     ...records.Character.map(({ id, name, subtitle }) => ({
       id, name: duplicateCharacters.has(name) ? `${name} · ${subtitle}` : name, kind: 'Character' as const,
     })),
-    ...records.Event.map(({ id, name, teaser, spoiler, title }) => ({
-      id, name, teaser, spoilerTitle: spoiler ? title : undefined, kind: 'Event' as const,
+    ...records.Event.map(({ id, name, teaser, spoiler, title, episode }) => ({
+      id, name, teaser, spoilerTitle: spoiler ? (episode ?? title) : undefined, kind: 'Event' as const,
     })),
     ...records.Source.map(({ id, label, url }) => ({ id, name: label, url, spoilerTitles: sourceSpoilers.get(id), kind: 'Source' as const })),
     ...records.Step.map(({ id, title, arc }) => ({
@@ -166,6 +178,13 @@ export function catalogStatements(catalog: Catalog) {
       params: { rows },
     });
   }
+  statements.push({
+    cypher: `MATCH (viewer:Viewer)-[:WATCHED]->(:Title)<-[:EPISODE_OF]-(episode:Episode)
+             MERGE (viewer)-[:WATCHED]->(episode)`,
+  }, {
+    cypher: `MATCH (:Viewer)-[legacy:WATCHED]->(:Title)<-[:EPISODE_OF]-(:Episode)
+             WITH DISTINCT legacy DELETE legacy`,
+  });
   statements.push({
     cypher: "MERGE (c:Catalog {id: 'continuity'}) SET c.version = $version",
     params: { version: catalog.version },

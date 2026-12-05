@@ -1,7 +1,8 @@
 import { catalog } from '../data/catalog';
+import { groupEpisodes, hasWatchedTitle } from '../data/episode-progress';
 import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
-import { changedWatch, readPreference, rememberWatch, savePreference, saveWatchedList, watchedList, watchIntent } from './watch-state';
+import { changedWatch, readPreference, rememberWatch, savePreference, saveWatchedList, catalogWatchList, watchIntent } from './watch-state';
 import type { Character, Event } from '../data/catalog';
 import { crossoverQuery, pathQuery } from './queries';
 import type { CharacterEvidence, Crossover, EventEvidence, StoryStop } from './queries';
@@ -14,6 +15,9 @@ const all = <T extends HTMLElement = HTMLElement>(selector: string) => [...docum
 const events = new Map(catalog.events.map(event => [event.id, event]));
 const characters = new Map(catalog.characters.map(character => [character.id, character]));
 const titles = new Map(catalog.titles.map(title => [title.id, title]));
+const episodesByTitle = groupEpisodes(catalog.episodes);
+const episodes = new Map(catalog.episodes.map(episode => [episode.id, episode]));
+const watchableIds = [...titles.keys()].filter(id => !episodesByTitle.has(id)).concat([...episodes.keys()]);
 const arcs = new Map(catalog.arcs.map(arc => [arc.id, arc]));
 const search = get<HTMLInputElement>('search');
 const storyDetails = bindDetailDialog('atlas-details');
@@ -21,7 +25,7 @@ const mobile = matchMedia('(max-width: 1023px)');
 const spoilerKey = 'continuity:spoilers';
 const selectionKey = 'continuity:selection';
 
-const watched = watchedList(titles.keys());
+const watched = catalogWatchList(titles.keys(), catalog.episodes);
 let spoilers = readPreference<boolean>(spoilerKey, true) !== false;
 let activeArc = catalog.arcs[0].id;
 let activeEvent: string | undefined = catalog.events[0].id;
@@ -51,9 +55,9 @@ function startGraph() {
 
   const client = graph;
   initialWatchSync = client.ready.then(async info => {
-    const incoming = watchedList(titles.keys(), info.watched);
+    const incoming = catalogWatchList(titles.keys(), catalog.episodes, info.watched);
     const stored = new Set(info.watched);
-    await Promise.all([...titles.keys()].filter(id => incoming.has(id) !== stored.has(id))
+    await Promise.all(watchableIds.filter(id => incoming.has(id) !== stored.has(id))
       .map(id => client.query({ type: 'watch', id, watched: incoming.has(id) })));
     watched.clear();
     for (const id of incoming) watched.add(id);
@@ -79,27 +83,35 @@ async function queryGraph<T>(request: GraphRequest) {
 }
 
 function currentEventName(event: Event) {
-  return spoilers && event.spoiler && !watched.has(event.title) ? (event.teaser ?? 'Story event') : event.name;
+  return isHidden(event) ? (event.teaser ?? 'Story event') : event.name;
 }
 
 function isHidden(event: Event) {
-  return Boolean(spoilers && event.spoiler && !watched.has(event.title));
+  return Boolean(spoilers && event.spoiler && !watched.has(event.episode ?? event.title));
 }
 
 function updateWatchedUI() {
-  const count = watched.size;
+  const count = [...titles.keys()].filter(id => hasWatchedTitle(id, watched, episodesByTitle)).length;
   const total = catalog.titles.filter(title => !title.status).length;
   get('nav-count').textContent = String(count);
   get('nav-count').classList.toggle('hidden', count === 0);
   get('watch-progress').textContent = `${count} of ${total} released titles watched`;
 
   for (const button of all<HTMLButtonElement>('[data-watch]')) {
-    const marked = watched.has(button.dataset.watch!);
+    const id = button.dataset.watch!;
+    const season = episodesByTitle.has(id);
+    const episode = episodes.get(id);
+    const marked = hasWatchedTitle(id, watched, episodesByTitle);
     button.setAttribute('aria-pressed', String(marked));
-    button.textContent = marked ? '✓ Watched' : 'Mark watched';
+    button.textContent = marked ? (season ? '✓ Season watched' : '✓ Watched')
+      : (season ? 'Mark season watched' : 'Mark watched');
     button.classList.toggle('bg-amber-100', marked);
-    const title = titles.get(button.dataset.watch!);
-    if (title) button.setAttribute('aria-label', `${marked ? 'Mark unwatched' : 'Mark watched'}: ${title.name}`);
+    const name = episode ? `${titles.get(episode.title)?.name}, episode ${episode.number}` : titles.get(id)?.name;
+    if (name) button.setAttribute('aria-label', `${marked ? 'Mark unwatched' : 'Mark watched'}: ${name}`);
+  }
+  for (const progress of all('[data-episode-progress]')) {
+    const season = episodesByTitle.get(progress.dataset.episodeProgress!)!;
+    progress.textContent = `${season.filter(episode => watched.has(episode.id)).length}/${season.length} watched`;
   }
   renderRows();
 }
@@ -175,17 +187,19 @@ function renderRecommendation(stops: StoryStop[]) {
     return;
   }
 
+  const upcomingEpisode = episodesByTitle.get(next.title)?.find(episode => !watched.has(episode.id));
   get('recommendation').innerHTML = `
     <div class="flex items-center justify-between gap-3">
       <div class="min-w-0">
         <p class="text-xs font-semibold text-stone-600">Watch next</p>
         <p class="mt-0.5 font-bold text-stone-950">${escape(next.titleName)}</p>
+        ${upcomingEpisode ? `<p class="mt-1 text-xs text-stone-600">Episode ${upcomingEpisode.number} · ${escape(upcomingEpisode.name)}</p>` : ''}
       </div>
       <div class="flex shrink-0 items-center gap-1">
         <button id="watch-reason-trigger" type="button" popovertarget="watch-reason" aria-label="Why this title?" class="grid size-10 place-items-center rounded-md text-stone-600 hover:bg-stone-100 hover:text-stone-950">
           <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
         </button>
-        <button type="button" data-watch="${escape(next.title)}" aria-pressed="false" class="min-h-9 rounded-md bg-stone-900 px-2.5 text-xs font-semibold text-white hover:bg-stone-700">Mark watched</button>
+        <button type="button" data-watch="${escape(upcomingEpisode?.id ?? next.title)}" aria-pressed="false" class="min-h-9 rounded-md bg-stone-900 px-2.5 text-xs font-semibold text-white hover:bg-stone-700">Mark watched</button>
       </div>
     </div>
     <div id="watch-reason" popover="auto" class="fixed inset-auto m-0 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-stone-200 bg-white px-4 pt-3.5 pb-2 text-sm text-stone-900 shadow-lg">
@@ -325,7 +339,7 @@ function showEventEvidence(event: Event, evidence?: EventEvidence) {
     <h3 class="font-bold tracking-tight">${escape(hidden ? currentEventName(event) : (evidence?.name ?? event.name))}</h3>
     <p class="mt-1 text-xs text-stone-600">${hidden ? 'Spoiler hidden' : escape(evidence?.label ?? event.label)} · ${escape(evidence?.titleName ?? title.name)}</p>
     ${hidden ? `
-      <button type="button" data-watch="${escape(title.id)}" aria-pressed="false" class="mt-2 min-h-9 rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold hover:border-amber-700">Mark watched</button>` : `
+      <button type="button" data-watch="${escape(event.episode ?? title.id)}" aria-pressed="false" class="mt-2 min-h-9 rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold hover:border-amber-700">${event.episode ? `Mark episode ${episodes.get(event.episode)?.number} watched` : 'Mark watched'}</button>` : `
       ${linkSource(evidence?.sourceLabel ?? source.label, evidence?.sourceUrl ?? source.url)}
       <details class="disclosure mt-2" ${expanded ? 'open' : ''}>
         <summary>Scene details</summary>
@@ -410,10 +424,11 @@ async function applyWatchIntent(id: string, next: boolean) {
 
 window.addEventListener('storage', event => {
   const id = changedWatch(event);
-  if (!id || !titles.has(id)) return;
+  if (!id || (!titles.has(id) && !episodes.has(id))) return;
   const intent = watchIntent(id);
   if (intent === null) return;
-  void applyWatchIntent(id, intent).then(() => {
+  const units = episodesByTitle.get(id)?.map(episode => episode.id) ?? [id];
+  void Promise.all(units.map(unit => applyWatchIntent(unit, watchIntent(unit) ?? intent))).then(() => {
     updateWatchedUI();
     if (activeEvent) void renderEvidence();
     void refreshPath();
@@ -423,17 +438,19 @@ window.addEventListener('storage', event => {
 const pendingWatches = new Set<string>();
 
 async function toggleWatched(id: string) {
-  if (pendingWatches.has(id)) return;
-  pendingWatches.add(id);
-  const buttonList = () => all<HTMLButtonElement>('[data-watch]').filter(button => button.dataset.watch === id);
+  const units = episodesByTitle.get(id)?.map(episode => episode.id) ?? [id];
+  if (units.some(unit => pendingWatches.has(unit))) return;
+  for (const unit of units) pendingWatches.add(unit);
+  const affected = new Set([id, ...units]);
+  const buttonList = () => all<HTMLButtonElement>('[data-watch]').filter(button => affected.has(button.dataset.watch!));
   for (const button of buttonList()) button.disabled = true;
 
   try {
     startGraph();
     await initialWatchSync;
-    const next = !(watchIntent(id) ?? watched.has(id));
-    rememberWatch(id, next);
-    await applyWatchIntent(id, next);
+    const next = !units.every(unit => watchIntent(unit) ?? watched.has(unit));
+    for (const unit of units) rememberWatch(unit, next);
+    await Promise.all(units.map(unit => applyWatchIntent(unit, next)));
     updateWatchedUI();
     if (activeEvent) void renderEvidence();
     void refreshPath();
@@ -442,7 +459,7 @@ async function toggleWatched(id: string) {
     get<HTMLDetailsElement>('query-details').open = true;
     console.error(error);
   } finally {
-    pendingWatches.delete(id);
+    for (const unit of units) pendingWatches.delete(unit);
     for (const button of buttonList()) button.disabled = false;
   }
 }

@@ -17,13 +17,23 @@ export const sources = {
   brave: { label: 'Disney · Brave New World cast interview', url: 'https://thewaltdisneycompany.com/news/captain-america-brave-new-world-cast/' },
   thunderbolts: { label: 'Disney Movies · Thunderbolts*', url: 'https://movies.disney.com/thunderbolts' },
   void: { label: 'Disney · Lewis Pullman on Thunderbolts*', url: 'https://thewaltdisneycompany.com/news/bob-thunderbolts-lewis-pullman/' },
+  lokiEpisodes: { label: 'Disney+ · Loki episode guide', url: 'https://www.disneyplus.com/browse/entity-8f8c5cbb-e5ba-4285-9e2c-86abcac9fd50' },
+  falconEpisodes: { label: 'Disney+ · The Falcon and The Winter Soldier episode guide', url: 'https://www.disneyplus.com/browse/entity-3c08a31a-2350-4aaf-90d0-88def4c551bf' },
+  age: { label: 'Disney Movies · Avengers: Age of Ultron', url: 'https://movies.disney.com/marvels-avengers-age-of-ultron' },
+  wandavision: { label: 'Disney+ · WandaVision episode guide', url: 'https://www.disneyplus.com/browse/entity-90affd1f-0851-48bc-9cab-c142d5c9c20c' },
+  madness: { label: 'Disney Movies · Doctor Strange in the Multiverse of Madness', url: 'https://movies.disney.com/doctor-strange-in-the-multiverse-of-madness' },
+  agatha: { label: 'Disney+ · Agatha All Along episode guide', url: 'https://www.disneyplus.com/browse/entity-5e474669-a4a2-4b90-a928-5ae7f845090c' },
+  visionquest: { label: 'The Walt Disney Company · VisionQuest cast interview', url: 'https://thewaltdisneycompany.com/news/marvel-television-visionquest-disney-plus/' },
+  wasp: { label: 'Disney Movies · Ant-Man and The Wasp', url: 'https://movies.disney.com/ant-man-and-the-wasp' },
+  quantumania: { label: 'Disney Movies · Ant-Man and The Wasp: Quantumania', url: 'https://movies.disney.com/ant-man-and-the-wasp-quantumania' },
   crossover: { label: 'The Walt Disney Company · Doomsday director interview', url: 'https://thewaltdisneycompany.com/news/russo-brothers-avengers-endgame-doomsday/' },
 } as const;
 
 export type SourceId = keyof typeof sources;
 type Title = { id: string; name: string; year: number; releaseDate: string; format: string; status?: 'announced' };
+export type Episode = { id: string; title: string; number: number; name: string; source: SourceId };
 type Character = { id: string; name: string; subtitle: string; initials: string; title: string; arcs: string[]; source: SourceId };
-type Event = { id: string; name: string; era: string; order: number; title: string; location: string; scene: string; label: 'Shown on screen' | 'Officially announced'; detail: string; teaser?: string; spoiler?: boolean; arcs: string[]; characters: string[]; source: SourceId };
+type Event = { id: string; episode?: string; name: string; era: string; order: number; title: string; location: string; scene: string; label: 'Shown on screen' | 'Officially announced'; detail: string; teaser?: string; spoiler?: boolean; arcs: string[]; characters: string[]; source: SourceId };
 type Step = { title: string; short: string; event: string; reason: string };
 export type Narrative = {
   from: string;
@@ -49,8 +59,39 @@ const titles: Title[] = [
   { id: 'wakanda', name: 'Black Panther: Wakanda Forever', year: 2022, releaseDate: '2022-11-11', format: 'Film' },
   { id: 'brave', name: 'Captain America: Brave New World', year: 2025, releaseDate: '2025-02-14', format: 'Film' },
   { id: 'thunderbolts', name: 'Thunderbolts*', year: 2025, releaseDate: '2025-05-02', format: 'Film' },
+  { id: 'age-of-ultron', name: 'Avengers: Age of Ultron', year: 2015, releaseDate: '2015-05-01', format: 'Film' },
+  { id: 'ant-man-wasp', name: 'Ant-Man and The Wasp', year: 2018, releaseDate: '2018-07-06', format: 'Film' },
+  { id: 'wandavision', name: 'WandaVision', year: 2021, releaseDate: '2021-01-15', format: 'Series' },
+  { id: 'multiverse-madness', name: 'Doctor Strange in the Multiverse of Madness', year: 2022, releaseDate: '2022-05-06', format: 'Film' },
+  { id: 'quantumania', name: 'Ant-Man and The Wasp: Quantumania', year: 2023, releaseDate: '2023-02-17', format: 'Film' },
+  { id: 'agatha', name: 'Agatha All Along', year: 2024, releaseDate: '2024-09-18', format: 'Series' },
+  { id: 'visionquest', name: 'VisionQuest', year: 2026, releaseDate: '2026-10-13', format: 'Series' },
   { id: 'doomsday', name: 'Avengers: Doomsday', year: 2026, releaseDate: '2026-12-18', format: 'Film', status: 'announced' },
 ];
+
+const episodeGuides: { title: string; source: SourceId; names: string[] }[] = [
+  { title: 'loki1', source: 'lokiEpisodes', names: [
+    'Glorious Purpose', 'The Variant', 'Lamentis', 'The Nexus Event', 'Journey Into Mystery', 'For All Time. Always.',
+  ] },
+  { title: 'loki2', source: 'lokiEpisodes', names: [
+    'Ouroboros', 'Breaking Brad', '1893', 'Heart of the TVA', 'Science/Fiction', 'Glorious Purpose',
+  ] },
+  { title: 'falcon', source: 'falconEpisodes', names: [
+    'New World Order', 'The Star-Spangled Man', 'Power Broker', 'The Whole World Is Watching', 'Truth', 'One World, One People',
+  ] },
+  { title: 'wandavision', source: 'wandavision', names: [
+    'Filmed Before a Live Studio Audience', 'Don’t Touch That Dial', 'Now in Color', 'We Interrupt This Program',
+    'On a Very Special Episode…', 'All-New Halloween Spooktacular!', 'Breaking the Fourth Wall', 'Previously On', 'The Series Finale',
+  ] },
+  { title: 'agatha', source: 'agatha', names: [
+    'Seekest Thou the Road', 'Circle Sewn With Fate / Unlock Thy Hidden Gate', 'Through Many Miles / Of Tricks and Trials',
+    'If I Can’t Reach You / Let My Song Teach You', 'Darkest Hour / Wake Thy Power', 'Familiar by Thy Side',
+    'Death’s Hand in Mine', 'Follow Me My Friend / To Glory at the End', 'Maiden Mother Crone',
+  ] },
+];
+
+const episodes: Episode[] = episodeGuides.flatMap(({ title, source, names }) =>
+  names.map((name, index) => ({ id: `${title}-e${index + 1}`, title, source, number: index + 1, name })));
 
 const characters: Character[] = [
   { id: 'loki', name: 'Loki', subtitle: '2012 variant', initials: 'L', title: 'loki1', arcs: ['loki'], source: 'loki' },
@@ -76,13 +117,21 @@ const characters: Character[] = [
   { id: 'namor', name: 'Namor', subtitle: 'Talokan', initials: 'N', title: 'wakanda', arcs: ['wakanda'], source: 'wakanda' },
   { id: 'mbaku', name: 'M’Baku', subtitle: 'Jabari', initials: 'M', title: 'wakanda', arcs: ['wakanda'], source: 'wakanda' },
   { id: 'bob', name: 'Bob Reynolds', subtitle: 'Thunderbolts*', initials: 'BR', title: 'thunderbolts', arcs: ['thunderbolts'], source: 'thunderbolts' },
+  { id: 'wanda', name: 'Wanda Maximoff', subtitle: 'Scarlet Witch', initials: 'WM', title: 'wandavision', arcs: ['vision'], source: 'wandavision' },
+  { id: 'vision', name: 'Vision', subtitle: 'Synthezoid', initials: 'V', title: 'age-of-ultron', arcs: ['vision'], source: 'visionquest' },
+  { id: 'agatha-harkness', name: 'Agatha Harkness', subtitle: 'Witch', initials: 'AH', title: 'agatha', arcs: ['vision'], source: 'agatha' },
+  { id: 'strange', name: 'Stephen Strange', subtitle: 'Doctor Strange', initials: 'DS', title: 'multiverse-madness', arcs: ['vision'], source: 'madness' },
+  { id: 'wong', name: 'Wong', subtitle: 'Sorcerer Supreme', initials: 'W', title: 'multiverse-madness', arcs: ['vision'], source: 'madness' },
+  { id: 'scott', name: 'Scott Lang', subtitle: 'Ant-Man', initials: 'SL', title: 'ant-man-wasp', arcs: ['quantum', 'avengers'], source: 'wasp' },
+  { id: 'hope', name: 'Hope van Dyne', subtitle: 'The Wasp', initials: 'HV', title: 'ant-man-wasp', arcs: ['quantum'], source: 'wasp' },
+  { id: 'cassie', name: 'Cassie Lang', subtitle: 'Scott’s daughter', initials: 'CL', title: 'quantumania', arcs: ['quantum'], source: 'quantumania' },
 ];
 
 const events: Event[] = [
   { id: 'new-york', name: 'Battle of New York', era: '2012', order: 20120, title: 'avengers', scene: 'New York finale', location: 'New York City', label: 'Shown on screen', detail: 'The Avengers unite in New York City to fight the invasion Loki brings through a portal.', arcs: ['loki', 'avengers'], characters: ['loki-original', 'steve', 'tony', 'natasha'], source: 'avengers' },
   { id: 'escape', name: 'Loki takes the Tesseract', era: '2012', order: 20121, title: 'endgame', scene: 'The New York time heist', location: '2012 branch', label: 'Shown on screen', detail: 'While the Avengers revisit 2012, Loki gets hold of the Tesseract and uses it to escape custody.', teaser: 'A detour during the Avengers’ New York time heist.', spoiler: true, arcs: ['loki'], characters: ['loki'], source: 'endgame' },
-  { id: 'tva', name: 'The TVA intervenes', era: 'Outside time', order: 20122, title: 'loki1', scene: 'S1 E1 · Glorious Purpose', location: 'Time Variance Authority', label: 'Shown on screen', detail: 'After the 2012 variant escapes, the Time Variance Authority takes him into custody and brings him before its court.', teaser: 'The next chapter after the 2012 branch.', spoiler: true, arcs: ['loki'], characters: ['loki', 'mobius'], source: 'loki' },
-  { id: 'tva-2', name: 'A changing TVA', era: 'Outside time', order: 20123, title: 'loki2', scene: 'Season 2 premise', location: 'Time Variance Authority', label: 'Shown on screen', detail: 'Loki and Mobius try to understand what is happening to the TVA and its timelines.', teaser: 'The TVA’s story continues in the second season.', spoiler: true, arcs: ['loki'], characters: ['loki', 'mobius'], source: 'loki2' },
+  { id: 'tva', episode: 'loki1-e1', name: 'The TVA intervenes', era: 'Outside time', order: 20122, title: 'loki1', scene: 'S1 E1 · Glorious Purpose', location: 'Time Variance Authority', label: 'Shown on screen', detail: 'After the 2012 variant escapes, the Time Variance Authority takes him into custody and brings him before its court.', teaser: 'The next chapter after the 2012 branch.', spoiler: true, arcs: ['loki'], characters: ['loki', 'mobius'], source: 'loki' },
+  { id: 'tva-2', episode: 'loki2-e1', name: 'A changing TVA', era: 'Outside time', order: 20123, title: 'loki2', scene: 'S2 E1 · Ouroboros', location: 'Time Variance Authority', label: 'Shown on screen', detail: 'Loki and Mobius try to understand what is happening to the TVA and its timelines.', teaser: 'The TVA’s story continues in the second season.', spoiler: true, arcs: ['loki'], characters: ['loki', 'mobius'], source: 'loki2' },
   { id: 'fantastic-team', name: 'A family of four', era: '1960s setting', order: 19601, title: 'first-steps', scene: 'Opening premise', location: 'Retro-futurist Earth', label: 'Shown on screen', detail: 'Reed, Sue, Johnny and Ben are already established as the Fantastic Four when the film begins in a retro-futurist world.', arcs: ['fantastic'], characters: ['reed', 'sue', 'johnny', 'ben'], source: 'cosmic' },
   { id: 'galactus', name: 'Galactus approaches Earth', era: '1960s setting', order: 19602, title: 'first-steps', scene: 'Galactus and the Silver Surfer', location: 'Retro-futurist Earth', label: 'Shown on screen', detail: 'The Fantastic Four face Galactus, who threatens their Earth, and his herald, the Silver Surfer.', teaser: 'The team faces a threat to its world.', spoiler: true, arcs: ['fantastic'], characters: ['reed', 'sue', 'johnny', 'ben'], source: 'fantastic' },
   { id: 'rival-groups', name: 'Xavier and Magneto divide', era: 'Undated', order: 20000, title: 'xmen', scene: 'X-Men and the Brotherhood', location: 'Legacy X-Men continuity', label: 'Shown on screen', detail: 'Professor Xavier’s X-Men face Magneto and his Brotherhood as tensions between humans and mutants rise.', arcs: ['xmen'], characters: ['xavier', 'magneto'], source: 'xmen' },
@@ -90,13 +139,21 @@ const events: Event[] = [
   { id: 'crossover', name: 'Heroes from three universes', era: 'Announced', order: 99990, title: 'doomsday', scene: 'Studio announcement', location: 'Avengers: Doomsday', label: 'Officially announced', detail: 'The directors confirmed that the Avengers, Fantastic Four, X-Men, Wakandans, Talokan and Thunderbolts are among the teams coming together in the film.', arcs: ['fantastic', 'xmen', 'wakanda', 'thunderbolts'], characters: [], source: 'crossover' },
   { id: 'accords', name: 'The Avengers split', era: 'Post-Sokovia', order: 20160, title: 'civil-war', scene: 'The Avengers debate oversight', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'Pressure to oversee the Avengers splits the team. Steve Rogers and Tony Stark end up on opposing sides.', arcs: ['avengers'], characters: ['steve', 'tony'], source: 'civil' },
   { id: 'snap', name: 'Thanos snaps', era: 'Infinity War', order: 20180, title: 'infinity-war', scene: 'Battle of Wakanda finale', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'Thanos completes the Infinity Gauntlet and snaps away half of all life.', teaser: 'The Battle of Wakanda reaches its climax.', spoiler: true, arcs: ['avengers'], characters: ['thanos', 'steve', 'bucky'], source: 'infinity' },
-  { id: 'time-heist', name: 'The Avengers plan the Time Heist', era: 'After the Snap', order: 20231, title: 'endgame', scene: 'The team plans to recover the Stones', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'The surviving Avengers plan to borrow the Infinity Stones from the past to undo what Thanos did.', teaser: 'The surviving Avengers decide on their next move.', spoiler: true, arcs: ['avengers', 'loki'], characters: ['steve', 'tony', 'natasha'], source: 'heist' },
+  { id: 'time-heist', name: 'The Avengers plan the Time Heist', era: 'After the Snap', order: 20231, title: 'endgame', scene: 'The team plans to recover the Stones', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'The surviving Avengers plan to borrow the Infinity Stones from the past to undo what Thanos did.', teaser: 'The surviving Avengers decide on their next move.', spoiler: true, arcs: ['avengers', 'loki', 'quantum'], characters: ['steve', 'tony', 'natasha', 'scott'], source: 'heist' },
   { id: 'widow-family', name: 'Natasha reunites with her family', era: 'After Civil War', order: 20161, title: 'black-widow', scene: 'Natasha reconnects with Yelena and Alexei', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'Natasha confronts her history as a spy and reunites with Yelena, Alexei and Melina.', arcs: ['thunderbolts'], characters: ['natasha', 'yelena', 'alexei'], source: 'widow' },
   { id: 'falcon-team', name: 'Sam Wilson and Bucky Barnes team up', era: 'After Endgame', order: 20240, title: 'falcon', scene: 'Series premise', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'Sam and Bucky work together following the events of Endgame. John Walker is part of the series’ story about the Captain America mantle.', arcs: ['avengers', 'thunderbolts'], characters: ['sam', 'bucky', 'walker'], source: 'falcon' },
   { id: 'talokan', name: 'Wakanda encounters Talokan', era: 'After Endgame', order: 20250, title: 'wakanda', scene: 'The conflict with Namor’s nation', location: 'Wakanda and Talokan', label: 'Shown on screen', detail: 'Shuri and the Wakandans face a threat from Talokan, an underwater nation led by Namor.', arcs: ['wakanda'], characters: ['shuri', 'mbaku', 'namor'], source: 'wakanda' },
   { id: 'brave-mantle', name: 'Sam takes on a new mission', era: 'After The Falcon and The Winter Soldier', order: 20260, title: 'brave', scene: 'Film premise', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'Sam Wilson takes on an international crisis as Captain America.', arcs: ['avengers'], characters: ['sam'], source: 'brave' },
   { id: 'thunderbolts-team', name: 'An unlikely team assembles', era: 'Multiverse Saga', order: 20270, title: 'thunderbolts', scene: 'The team comes together', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'Yelena, Bucky, John Walker, Red Guardian and Ghost are brought together in an unconventional team-up.', arcs: ['thunderbolts'], characters: ['yelena', 'bucky', 'walker', 'alexei'], source: 'thunderbolts' },
   { id: 'void-emerges', name: 'The Void emerges', era: 'Multiverse Saga', order: 20271, title: 'thunderbolts', scene: 'Bob’s alter ego emerges', location: 'New York City', label: 'Shown on screen', detail: 'Bob’s alter ego, the Void, threatens the team and New York.', teaser: 'The team faces a threat in New York.', spoiler: true, arcs: ['thunderbolts'], characters: ['bob', 'yelena', 'bucky'], source: 'void' },
+  { id: 'ultron-emerges', name: 'Ultron turns on the Avengers', era: '2015', order: 20150, title: 'age-of-ultron', scene: 'Ultron’s creation and the team’s response', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'Tony Stark creates Ultron, and the Avengers must reunite to stop him.', arcs: ['vision', 'avengers'], characters: ['tony', 'wanda', 'vision'], source: 'age' },
+  { id: 'wasp-mission', name: 'Scott joins Hope’s mission', era: 'After Civil War', order: 20181, title: 'ant-man-wasp', scene: 'Scott teams up with Hope and Hank', location: 'Main MCU timeline', label: 'Shown on screen', detail: 'Hope van Dyne and Hank Pym ask Scott to help on a new mission. He suits up alongside the Wasp.', arcs: ['quantum'], characters: ['scott', 'hope'], source: 'wasp' },
+  { id: 'westview-arrival', episode: 'wandavision-e1', name: 'Wanda and Vision arrive in Westview', era: 'After Endgame', order: 20235, title: 'wandavision', scene: 'S1 E1 · Filmed Before a Live Studio Audience', location: 'Westview', label: 'Shown on screen', detail: 'Wanda and Vision settle into suburban life, presented in the style of a classic sitcom.', arcs: ['vision'], characters: ['wanda', 'vision'], source: 'wandavision' },
+  { id: 'westview-finale', episode: 'wandavision-e9', name: 'The Westview conflict concludes', era: 'After Endgame', order: 20236, title: 'wandavision', scene: 'S1 E9 · The Series Finale', location: 'Westview', label: 'Shown on screen', detail: 'The events in Westview come to a head as Wanda contends with Agatha.', teaser: 'WandaVision reaches its finale.', spoiler: true, arcs: ['vision'], characters: ['wanda', 'vision', 'agatha-harkness'], source: 'wandavision' },
+  { id: 'strange-multiverse', name: 'Strange travels the multiverse', era: 'Multiverse Saga', order: 20251, title: 'multiverse-madness', scene: 'Film premise', location: 'Multiple universes', label: 'Shown on screen', detail: 'Doctor Strange crosses alternate realities in an adventure involving Wong and Wanda Maximoff.', arcs: ['vision'], characters: ['strange', 'wong', 'wanda'], source: 'madness' },
+  { id: 'quantum-realm', name: 'Scott’s family enters the Quantum Realm', era: 'Multiverse Saga', order: 20262, title: 'quantumania', scene: 'The family arrives in the Quantum Realm', location: 'Quantum Realm', label: 'Shown on screen', detail: 'Scott, Hope and their family explore the Quantum Realm and encounter its inhabitants.', arcs: ['quantum'], characters: ['scott', 'hope', 'cassie'], source: 'quantumania' },
+  { id: 'witches-road', episode: 'agatha-e2', name: 'Agatha gathers a coven', era: 'After WandaVision', order: 20264, title: 'agatha', scene: 'S1 E2 · Circle Sewn With Fate / Unlock Thy Hidden Gate', location: 'The Witches’ Road', label: 'Shown on screen', detail: 'Agatha and Teen assemble a coven to attempt the Witches’ Road.', arcs: ['vision'], characters: ['agatha-harkness'], source: 'agatha' },
+  { id: 'vision-edinburgh', name: 'Vision tries to make sense of his past', era: 'After WandaVision', order: 20280, title: 'visionquest', scene: 'Series premise', location: 'Edinburgh', label: 'Shown on screen', detail: 'A rebooted Vision keeps a low profile in Edinburgh while sorting through memories that feel unfamiliar.', arcs: ['vision'], characters: ['vision'], source: 'visionquest' },
 ];
 
 const arcs: Arc[] = [
@@ -132,6 +189,18 @@ const arcs: Arc[] = [
     { title: 'wakanda', short: 'Wakanda Forever', event: 'talokan', reason: 'Meet Namor and see how his nation comes into conflict with Wakanda.' },
     { title: 'doomsday', short: 'Doomsday', event: 'crossover', reason: 'The studio has announced both nations for the crossover.' },
   ] },
+  { id: 'vision', name: 'Wanda, Agatha & Vision', description: 'Follow the Scarlet Witch, Westview, and what comes after it.', steps: [
+    { title: 'age-of-ultron', short: 'Age of Ultron', event: 'ultron-emerges', reason: 'See Vision and Wanda during the Avengers’ encounter with Ultron.' },
+    { title: 'wandavision', short: 'WandaVision', event: 'westview-arrival', reason: 'Follow Wanda and Vision to Westview.' },
+    { title: 'multiverse-madness', short: 'Multiverse of Madness', event: 'strange-multiverse', reason: 'Continue Wanda’s story alongside Doctor Strange.' },
+    { title: 'agatha', short: 'Agatha All Along', event: 'witches-road', reason: 'Follow Agatha after the events of Westview.' },
+    { title: 'visionquest', short: 'VisionQuest', event: 'vision-edinburgh', reason: 'See Vision’s next story in the series that follows WandaVision and Agatha.' },
+  ] },
+  { id: 'quantum', name: 'The Quantum Realm', description: 'Follow Scott Lang from his partnership with Hope into the Quantum Realm.', steps: [
+    { title: 'ant-man-wasp', short: 'Ant-Man and The Wasp', event: 'wasp-mission', reason: 'See Scott and Hope work together before the Avengers’ Time Heist.' },
+    { title: 'endgame', short: 'Endgame', event: 'time-heist', reason: 'See how the Avengers put Scott’s experience to use.' },
+    { title: 'quantumania', short: 'Quantumania', event: 'quantum-realm', reason: 'See Scott and Hope’s family explore the Quantum Realm.' },
+  ] },
 ];
 
 const narratives: Narrative[] = [
@@ -148,8 +217,11 @@ const narratives: Narrative[] = [
   { from: 'rival-groups', to: 'crossover', note: 'Marvel has announced the X-Men. The exact continuity of the returning team is unconfirmed.', status: 'Officially announced', source: 'crossover' },
   { from: 'thunderbolts-team', to: 'crossover', note: 'Marvel has announced the Thunderbolts for the crossover.', status: 'Officially announced', source: 'crossover' },
   { from: 'talokan', to: 'crossover', note: 'The studio has named both Wakandans and Talokan in its description of the crossover.', status: 'Officially announced', source: 'crossover' },
+  { from: 'westview-finale', to: 'witches-road', note: 'Agatha All Along continues Agatha’s story after WandaVision.', status: 'Editorial connection', source: 'visionquest' },
+  { from: 'westview-finale', to: 'vision-edinburgh', note: 'VisionQuest continues Vision’s story following WandaVision.', status: 'Officially announced', source: 'visionquest' },
+  { from: 'wasp-mission', to: 'time-heist', note: 'Scott’s experience with the Quantum Realm helps the Avengers attempt time travel in Endgame.', status: 'Shown on screen', source: 'heist' },
 ];
 
-export const catalog = { version: 2, sources, titles, characters, events, arcs, narratives };
+export const catalog = { version: 3, sources, titles, episodes, characters, events, arcs, narratives };
 export type Catalog = typeof catalog;
 export type { Arc, Character, Event, Title };
