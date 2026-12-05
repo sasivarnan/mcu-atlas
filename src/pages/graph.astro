@@ -24,7 +24,6 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
     <meta name="theme-color" content="white" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Graph · MCU atlas</title>
-    <noscript><style>#catalog-panel[hidden] { display: block !important; }</style></noscript>
   </head>
   <body class="min-h-screen">
     <a class="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3" href="#graph">Skip to content</a>
@@ -41,11 +40,11 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
       </div>
     </header>
 
-    <main id="graph" class="mx-auto max-w-360 px-4 pt-7 pb-8 sm:px-7 sm:pt-9 xl:px-10">
-      <div class="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
+    <main id="graph" class="mx-auto px-3 pt-5 pb-8 sm:px-6 sm:pt-7 xl:px-8">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 class="text-[clamp(2.75rem,5vw,4.5rem)] leading-none font-extrabold tracking-[-0.06em]">Story graph</h1>
-          <div class="mt-2.5 flex flex-wrap items-center gap-x-2 text-xs text-stone-600 sm:text-sm">
+          <h1 class="text-[clamp(2.5rem,4vw,3.75rem)] leading-none font-extrabold tracking-[-0.06em]">Story graph</h1>
+          <div class="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-stone-600 sm:text-sm">
             <span><span id="graph-node-count">{nodes.length}</span> nodes · <span id="graph-edge-count">{edges.length}</span> connections</span>
             <span aria-hidden="true">/</span>
             <span id="graph-status" role="status">Catalog snapshot</span>
@@ -57,8 +56,8 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
       <section class="graph-stage rounded-xl border border-stone-200 bg-white shadow-xs" aria-label="Interactive story graph">
         <div class="relative z-2 flex flex-wrap items-center gap-2.5 rounded-t-xl border-b border-stone-200 bg-white px-3 py-2.5 sm:px-4">
           <div class="inline-flex items-center gap-0.5 rounded-lg bg-stone-100 p-1" role="group" aria-label="Graph view">
-            <button type="button" class="graph-view-button" data-graph-view="map" aria-controls="crossover-panel" aria-pressed="true">Crossover map</button>
-            <button type="button" class="graph-view-button" data-graph-view="catalog" aria-controls="catalog-panel" aria-pressed="false">Full catalog</button>
+            <button type="button" class="graph-view-button" data-graph-view="catalog" aria-controls="catalog-panel" aria-pressed="true">Full catalog</button>
+            <button type="button" class="graph-view-button" data-graph-view="map" aria-controls="crossover-panel" aria-pressed="false">Crossover map</button>
           </div>
           <div role="search" class="relative min-w-40 grow sm:ml-auto sm:max-w-72">
             <div class="flex items-center gap-2 rounded-md border border-stone-300 px-3 focus-within:border-amber-700">
@@ -67,15 +66,15 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
             </div>
             <ul id="graph-search-results" class="absolute inset-x-0 top-full z-10 mt-1 max-h-60 overflow-auto rounded-md border border-stone-200 bg-white shadow-lg" aria-label="Matching nodes" hidden></ul>
           </div>
-          <select id="graph-filter" aria-label="Highlight node type" hidden class="min-h-10 max-w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700">
+          <select id="graph-filter" aria-label="Highlight node type" class="min-h-10 max-w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700">
             <option value="">All types</option>
             {Object.entries(kinds).map(([key, kind]) => <option value={key}>{kind.plural}</option>)}
           </select>
         </div>
 
-        <div id="crossover-panel" class="overflow-hidden rounded-b-xl"><CrossoverMap /></div>
-        <div id="catalog-panel" hidden>
-        <div class="relative isolate h-[min(58svh,36rem)] min-h-88 overflow-hidden bg-(--graph-surface) sm:h-[min(66svh,42rem)]" id="graph-viewport">
+        <div id="crossover-panel" class="overflow-hidden rounded-b-xl" hidden><CrossoverMap /></div>
+        <div id="catalog-panel">
+        <div class="graph-workspace relative isolate overflow-hidden bg-(--graph-surface)" id="graph-viewport">
           <svg id="graph-preview" class="absolute inset-0 size-full" viewBox={viewBox} role="img" aria-label="Atlas network showing all catalog nodes and connections">
             <defs>
               {Object.entries(graphMarkers).map(([kind, marker]) => <symbol id={`graph-marker-${kind}`} viewBox="0 0 10 10"><path d={marker.path} /></symbol>)}
@@ -97,6 +96,11 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
             })}
           </svg>
           <div id="graph-canvas" aria-label="Story graph canvas" tabindex="-1" class="absolute inset-0 size-full"></div>
+          <div id="graph-hover" class="pointer-events-none absolute z-2 w-max max-w-[min(78%,18rem)] rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-slate-100 shadow-lg" aria-hidden="true" hidden>
+            <p id="graph-hover-name" class="font-semibold leading-snug"></p>
+            <p id="graph-hover-kind" class="mt-0.5 text-xs text-slate-300"></p>
+          </div>
+          <p class="pointer-events-none absolute bottom-4 left-4 z-1 hidden rounded-md bg-slate-950/90 px-2 py-1.5 text-xs text-slate-300 sm:block" aria-hidden="true">Drag to explore · Scroll to zoom</p>
           <div class="absolute right-3 bottom-3 z-1 flex items-center overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-slate-100" aria-label="Zoom controls">
             <button type="button" data-zoom="out" aria-label="Zoom out" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>−</button>
             <button type="button" data-zoom="in" aria-label="Zoom in" class="size-11 border-r border-slate-700 text-lg hover:bg-slate-800 disabled:text-slate-400" disabled>+</button>

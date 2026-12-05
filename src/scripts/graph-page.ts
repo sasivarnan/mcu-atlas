@@ -2,6 +2,7 @@ import type cytoscape from 'cytoscape';
 import { catalog } from '../data/catalog';
 import { catalogNodes, displayEdgeTarget, displayNode, edgeKey, hidesNode, kinds, nodeKey, projectCatalog, relations, shareKey } from '../data/graph';
 import type { GraphEdge, GraphNode, Kind } from '../data/graph';
+import { graphPadding, spreadGraphPositions } from '../data/graph-viewport';
 import { graphMarkers, isGraphLandmark, isGraphReferenceEdge } from '../data/graph-visuals';
 import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
@@ -24,6 +25,10 @@ const searchResults = element<HTMLUListElement>('graph-search-results');
 const filter = element<HTMLSelectElement>('graph-filter');
 const canvas = element('graph-canvas');
 const viewport = element('graph-viewport');
+const hoverCard = element('graph-hover');
+const hoverName = element('graph-hover-name');
+const hoverKind = element('graph-hover-kind');
+const canHover = window.matchMedia('(hover: hover)');
 const highlightMap = createMapMotion(element('crossover-diagram'));
 const mapPanel = element('crossover-panel');
 const catalogPanel = element('catalog-panel');
@@ -35,8 +40,9 @@ let shownEdges = catalogProjection.edges;
 let selectedKey: string | undefined;
 let graph: cytoscape.Core | undefined;
 let catalogLoad: Promise<void> | undefined;
-let view: 'map' | 'catalog' = 'map';
+let view: 'map' | 'catalog' = 'catalog';
 let preserveViewport = false;
+let hoveredNodeKey: string | undefined;
 let hoveredMapKey: string | undefined;
 let focusedMapKey: string | undefined;
 let frameSearchOnClose = false;
@@ -161,6 +167,7 @@ function renderNodeDetails(key: string) {
 
 function selectNode(key: string, trigger?: HTMLElement) {
   if (!nodes.has(key)) return;
+  clearNodeHover();
   const url = new URL(location.href);
   url.searchParams.set('node', shareKey(key));
   history.replaceState(null, '', url);
@@ -189,6 +196,7 @@ async function showCatalog() {
 }
 
 function setView(next: 'map' | 'catalog') {
+  clearNodeHover();
   view = next;
   const isCatalog = view === 'catalog';
   mapPanel.hidden = isCatalog;
@@ -196,8 +204,8 @@ function setView(next: 'map' | 'catalog') {
   filter.hidden = !isCatalog;
   for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.graphView === view));
   const url = new URL(location.href);
-  if (isCatalog) url.searchParams.set('view', 'catalog');
-  else url.searchParams.delete('view');
+  if (isCatalog) url.searchParams.delete('view');
+  else url.searchParams.set('view', 'map');
   history.replaceState(null, '', url);
   if (isCatalog) void showCatalog();
   if (!searchResults.hidden) renderSearchResults();
@@ -237,13 +245,19 @@ function updateGraphHighlights() {
   const network = graph;
   const matches = new Set(matchingNodes().map(([key]) => key));
   const filtering = Boolean(searchField.value.trim() || (view === 'catalog' && filter.value));
-  const focus = selectedKey ? network.getElementById(selectedKey).closedNeighborhood() : undefined;
+  const roomForTitleLabels = canvas.clientWidth >= 600;
+  const focusKey = hoveredNodeKey ?? selectedKey;
+  const focus = focusKey ? network.getElementById(focusKey).closedNeighborhood() : undefined;
 
   network.batch(() => {
-    network.elements().removeClass('faded focused');
+    network.elements().removeClass('faded focused hover-focus hover-context');
     if (focus?.length) {
-      network.elements().difference(focus).addClass('faded');
+      network.elements().difference(focus).addClass(hoveredNodeKey ? 'hover-context' : 'faded');
       focus.addClass('focused');
+      if (hoveredNodeKey) {
+        focus.edges().addClass('hover-focus');
+        network.getElementById(hoveredNodeKey).addClass('hover-focus');
+      }
     }
 
     network.nodes().forEach(element => {
@@ -252,8 +266,9 @@ function updateGraphHighlights() {
       const match = matches.has(key);
       const focused = element.hasClass('focused');
       if (filtering && !match && !focused) element.addClass('faded');
-      const showLabel = selectedKey ? key === selectedKey
-        : isGraphLandmark(node) || (filtering && match && matches.size <= 12);
+      const landmark = isGraphLandmark(node) && (roomForTitleLabels || node.kind === 'Arc');
+      const showLabel = focusKey ? !hoveredNodeKey && key === selectedKey
+        : landmark || (filtering && match && matches.size <= 12);
       element.data('label', showLabel ? nodeName(node) : '');
     });
     if (filtering) {
@@ -262,6 +277,28 @@ function updateGraphHighlights() {
       });
     }
   });
+}
+
+function showNodeHover(node: cytoscape.NodeSingular) {
+  if (!canHover.matches || graphDetails.dialog.open) return;
+  hoveredNodeKey = node.id();
+  const record = nodes.get(hoveredNodeKey)!;
+  hoverName.textContent = nodeName(record);
+  hoverKind.textContent = kinds[record.kind].singular;
+  const point = node.renderedPosition();
+  const offset = node.renderedHeight() / 2 + 10;
+  hoverCard.hidden = false;
+  const above = point.y - hoverCard.offsetHeight - offset;
+  hoverCard.style.left = `${Math.max(8, Math.min(canvas.clientWidth - hoverCard.offsetWidth - 8, point.x - hoverCard.offsetWidth / 2))}px`;
+  hoverCard.style.top = `${above >= 8 ? above : Math.min(canvas.clientHeight - hoverCard.offsetHeight - 8, point.y + offset)}px`;
+  updateGraphHighlights();
+}
+
+function clearNodeHover() {
+  if (!hoveredNodeKey) return;
+  hoveredNodeKey = undefined;
+  hoverCard.hidden = true;
+  updateGraphHighlights();
 }
 
 function graphStyles(): cytoscape.StylesheetJson {
@@ -295,11 +332,13 @@ function graphStyles(): cytoscape.StylesheetJson {
         'min-zoomed-font-size': 6,
         'font-weight': 600,
         'font-family': 'system-ui, sans-serif',
+        'transition-property': 'opacity, underlay-opacity',
+        'transition-duration': reducedMotion.matches ? 0 : 150,
       },
     },
     ...Object.entries(graphMarkers).map(([kind, marker]) => ({
       selector: `node[kind = "${kind}"]`,
-      style: { shape: marker.shape, 'background-color': toRgb(marker.color) },
+      style: { shape: marker.shape, 'background-color': toRgb(marker.color), 'underlay-color': toRgb(marker.color) },
     })),
     {
       selector: 'edge',
@@ -307,11 +346,16 @@ function graphStyles(): cytoscape.StylesheetJson {
         width: 1.8,
         'line-color': toRgb('--graph-edge'),
         'curve-style': 'straight',
+        'transition-property': 'opacity, line-color',
+        'transition-duration': reducedMotion.matches ? 0 : 150,
       },
     },
     { selector: 'edge.reference', style: { width: 1.25, 'line-color': toRgb('--graph-reference-edge') } },
-    { selector: '.faded', style: { opacity: 0.17 } },
+    { selector: '.hover-context', style: { opacity: 0.26 } },
+    { selector: '.faded', style: { opacity: 0.14 } },
     { selector: 'edge.focused', style: { width: 2.6, 'line-color': toRgb('--graph-edge-active'), opacity: 1 } },
+    { selector: 'edge.hover-focus', style: { width: 2.3, 'line-color': toRgb('--graph-edge-hover'), opacity: 1 } },
+    { selector: 'node.hover-focus, node:grabbed', style: { 'underlay-padding': 10, 'underlay-opacity': 0.23, 'underlay-shape': 'ellipse', 'z-index': 3 } },
     {
       selector: 'node:selected',
       style: { 'border-width': 4, 'border-color': toRgb('--graph-label'), 'z-index': 2, opacity: 1 },
@@ -345,13 +389,18 @@ async function initializeGraphCanvas() {
     layout: { name: 'preset', fit: false },
     minZoom: 0.15,
     maxZoom: 3.5,
-    autoungrabify: true,
   });
 
   const network = graph;
+  let fittedSize = '';
   function fitAndReveal() {
-    if (!canvas.clientWidth || !canvas.clientHeight) return;
-    network.fit(undefined, Math.min(34, canvas.clientWidth / 12));
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height || fittedSize === `${width}:${height}`) return;
+    fittedSize = `${width}:${height}`;
+    const spread = spreadGraphPositions(positions, width, height);
+    network.nodes().positions(node => spread.get(node.id())!);
+    network.fit(undefined, graphPadding(width, height));
     preview.setAttribute('hidden', '');
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-zoom]')) button.disabled = false;
   }
@@ -359,6 +408,19 @@ async function initializeGraphCanvas() {
   fitAndReveal();
   if (selectedKey) network.getElementById(selectedKey).select();
 
+  network.on('mouseover', 'node', event => showNodeHover(event.target));
+  network.on('mouseout', 'node', event => {
+    if (hoveredNodeKey === event.target.id()) clearNodeHover();
+  });
+  network.on('grab', 'node', event => {
+    preserveViewport = true;
+    network.stop(true);
+    if (!canHover.matches) return;
+    hoveredNodeKey = event.target.id();
+    hoverCard.hidden = true;
+    updateGraphHighlights();
+  });
+  network.on('free', 'node', clearNodeHover);
   network.on('tap', 'node', event => selectNode(event.target.id(), canvas));
   network.on('tap', event => {
     if (event.target === network) {
@@ -371,10 +433,13 @@ async function initializeGraphCanvas() {
   network.on('dragpan scrollzoom pinchzoom', () => {
     preserveViewport = true;
     network.stop(true);
+    clearNodeHover();
   });
+  reducedMotion.addEventListener('change', () => network.style(graphStyles()));
   new ResizeObserver(() => {
     network.resize();
     if (!preserveViewport) fitAndReveal();
+    updateGraphHighlights();
   }).observe(canvas);
   updateGraphHighlights();
 }
@@ -441,7 +506,7 @@ document.addEventListener('click', event => {
   if (target?.dataset.zoom && graph) {
     preserveViewport = true;
     if (target.dataset.zoom === 'fit') {
-      frameGraph(graph, graph.elements(), Math.min(34, canvas.clientWidth / 12));
+      frameGraph(graph, graph.elements(), graphPadding(canvas.clientWidth, canvas.clientHeight));
       return;
     }
     const multiplier = target.dataset.zoom === 'in' ? 1.25 : 0.8;
@@ -523,8 +588,11 @@ async function confirmLiveGraph() {
 
 updateSpoilerState();
 const params = new URL(location.href).searchParams;
-if (params.get('view') === 'catalog') setView('catalog');
+if (params.get('view') === 'map') setView('map');
 const linked = params.get('node');
 if (linked) selectNode(sharedKeys.get(linked) ?? linked);
 
-requestAnimationFrame(() => setTimeout(() => void confirmLiveGraph(), 0));
+requestAnimationFrame(() => setTimeout(() => {
+  if (view === 'catalog') void showCatalog();
+  void confirmLiveGraph();
+}, 0));

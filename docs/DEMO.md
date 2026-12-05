@@ -22,7 +22,7 @@ Astro, TypeScript, Tailwind CSS v4, D3 Selection and D3 Transition for the cross
 | 0:29 | Load sample watch history to reveal the sourced path. |
 | 0:39 | Mark an episode watched and verify browser-local persistence. |
 | 0:49 | Open an unlocked timeline event and check its source. |
-| 0:58 | See where story arcs share a title and open the full catalog. |
+| 0:58 | Explore the full network and switch to the crossover map to see shared titles. |
 | 1:07 | Open an arc’s watch order and locate it in the full graph. |
 | 1:15 | See the Cypher query that Relate runs in the browser worker. |
 

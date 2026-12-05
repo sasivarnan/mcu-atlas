@@ -107,7 +107,29 @@ html:has(.detail-dialog[open]) {
   --graph-edge: var(--color-slate-500);
   --graph-reference-edge: var(--color-slate-700);
   --graph-edge-active: var(--color-amber-300);
+  --graph-edge-hover: var(--color-sky-300);
   --graph-label: var(--color-slate-100);
+}
+
+.graph-workspace {
+  height: clamp(29rem, calc(100svh - 14.5rem), 76rem);
+  background-image: radial-gradient(ellipse at center, var(--color-slate-900), transparent 82%);
+}
+
+#graph-canvas { cursor: grab; }
+#graph-canvas:active { cursor: grabbing; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #graph-hover:not([hidden]) { animation: reveal-graph-label 130ms ease-out; }
+}
+
+@keyframes reveal-graph-label {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 40rem) {
+  .graph-workspace { height: clamp(30rem, calc(100svh - 13rem), 42rem); }
 }
 
 .graph-view-button {
