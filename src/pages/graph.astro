@@ -3,6 +3,7 @@ import Brand from '../components/Brand.astro';
 import CrossoverMap from '../components/CrossoverMap.astro';
 import DetailDialog from '../components/DetailDialog.astro';
 import Footer from '../components/Footer.astro';
+import GraphTools from '../components/GraphTools.astro';
 import Icon from '../components/Icon.astro';
 import SpoilerToggle from '../components/SpoilerToggle.astro';
 import { catalog } from '../data/catalog';
@@ -50,15 +51,11 @@ const { positions, viewBox } = arrangeGraph(nodes, edges);
             <span id="graph-status" role="status">Catalog snapshot</span>
           </div>
         </div>
-        <a href="/paths/" class="inline-flex min-h-10 items-center gap-2 rounded-md bg-stone-950 px-3.5 text-sm font-semibold text-white hover:bg-stone-700"><Icon name="route" class="size-4" />Find a path</a>
       </div>
 
       <section class="graph-stage rounded-xl border border-stone-200 bg-white shadow-xs" aria-label="Interactive story graph">
         <div class="relative z-2 flex flex-wrap items-center gap-2.5 rounded-t-xl border-b border-stone-200 bg-white px-3 py-2.5 sm:px-4">
-          <div class="inline-flex items-center gap-0.5 rounded-lg bg-stone-100 p-1" role="group" aria-label="Graph view">
-            <button type="button" class="graph-view-button" data-graph-view="catalog" aria-controls="catalog-panel" aria-pressed="true">Full catalog</button>
-            <button type="button" class="graph-view-button" data-graph-view="map" aria-controls="crossover-panel" aria-pressed="false">Crossover map</button>
-          </div>
+          <GraphTools />
           <div role="search" class="relative min-w-40 grow sm:ml-auto sm:max-w-72">
             <div class="flex items-center gap-2 rounded-md border border-stone-300 px-3 focus-within:border-amber-700">
               <Icon name="search" class="size-4 shrink-0 text-stone-600" />

@@ -11,8 +11,8 @@ import '../styles/global.css';
 
 const initialArc = catalog.arcs[0];
 const firstEvent = catalog.events[0];
-const firstSource = catalog.sources[firstEvent.source];
 const eventTitles = new Map(catalog.titles.map(title => [title.id, title]));
+const initialTitle = eventTitles.get(initialArc.steps[0].title)!;
 const events = [...catalog.events].sort(compareStoryEvents);
 const episodesByTitle = groupEpisodes(catalog.episodes);
 const totalTitles = catalog.titles.filter(title => !title.status).length;
@@ -35,7 +35,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
         <nav class="order-3 flex w-full gap-1 border-t border-stone-100 pt-2 lg:order-0 lg:w-auto lg:border-0 lg:pt-0" aria-label="Main navigation">
           <a class="nav-tab" data-nav="timeline" aria-current="page" href="#timeline">Timeline</a>
           <a class="nav-tab" data-nav="characters" href="#characters">Characters</a>
-          <a class="nav-tab" data-nav="watchlist" href="#watchlist">Watchlist <span id="nav-count" class="hidden rounded bg-stone-200 px-1.5 text-xs text-stone-800"></span></a>
+          <a class="nav-tab" data-nav="watchlist" href="#watchlist">Watchlist</a>
           <a class="nav-tab" href="/graph/">Graph</a>
         </nav>
         <form id="search-form" role="search" class="order-4 flex w-full items-center gap-2 rounded-md border border-stone-300 bg-white px-3 focus-within:border-amber-700 lg:order-0 lg:ml-auto lg:w-auto lg:min-w-56 lg:max-w-80 lg:flex-1">
@@ -47,151 +47,149 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
       </div>
     </header>
 
-    <main id="atlas" class="mx-auto max-w-360 px-4 pt-5 pb-12 sm:px-7 sm:pt-10 xl:px-10 xl:pt-11">
-      <div class="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.48fr)] xl:gap-x-10">
-        <section class="lg:col-start-1 lg:row-start-1">
-          <h1 class="max-w-4xl text-[clamp(2.25rem,4.5vw,4rem)] leading-[1.02] font-extrabold tracking-[-0.06em] text-stone-950">Explore the MCU</h1>
-          <p class="mt-2 max-w-xl text-base text-stone-700">Browse the timeline, follow characters, and track what you’ve watched.</p>
-          <a id="mobile-resume" class="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-md border border-stone-200 bg-white px-3 text-sm lg:hidden" href="#inspector" hidden>
-            <span class="text-xs text-stone-600">Watch next</span><span id="mobile-next-title" class="font-semibold"></span>
-          </a>
+    <main id="atlas" class="mx-auto max-w-300 px-4 pt-5 pb-12 sm:px-7 sm:pt-9 xl:px-10">
+      <p id="watch-feedback" role="status" class="mb-3 text-sm text-red-800" hidden></p>
+      <section id="timeline" data-panel="timeline" aria-labelledby="timeline-title" class="scroll-mt-5">
+        <h1 id="timeline-title" class="text-3xl font-extrabold tracking-tight text-stone-950 sm:text-4xl">Story timeline</h1>
+        <section class="my-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 sm:my-5 sm:gap-4 sm:px-4 sm:py-3" aria-labelledby="watch-next-label">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-x-2 text-xs text-stone-600 sm:text-sm">
+              <h2 id="watch-next-label" class="font-semibold text-amber-900">Watch next</h2>
+              <span id="watch-next-arc">{initialArc.name}</span>
+            </div>
+            <div id="next-watch" role="status">
+              <p id="watch-next-title" class="mt-0.5 text-sm font-bold text-stone-950 sm:text-base">{initialTitle.name}</p>
+              <p id="watch-next-episode" class="text-xs text-stone-600" hidden></p>
+            </div>
+          </div>
+          <button id="open-watch-order" type="button" aria-haspopup="dialog" aria-controls="atlas-details"
+            class="min-h-11 max-w-30 rounded-md bg-stone-100 px-2 text-xs font-semibold text-stone-800 hover:bg-amber-100 sm:max-w-none sm:px-3 sm:text-sm">View watch order</button>
         </section>
-
-        <div class="min-w-0 pt-4 sm:pt-7 lg:col-start-1 lg:row-start-2">
-          <section id="timeline" data-panel="timeline" aria-labelledby="timeline-title" class="scroll-mt-5">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
-              <h2 id="timeline-title" class="text-xl font-extrabold tracking-tight sm:text-[2rem]">Story timeline</h2>
-              <div class="timeline-order inline-flex rounded-md border border-stone-200 bg-stone-100 p-0.5" aria-label="Timeline order">
-                <button class="order-button" type="button" data-order="story" aria-pressed="true">Story order</button>
-                <button class="order-button" type="button" data-order="release" aria-pressed="false">Release order</button>
-              </div>
-            </div>
-            <div id="timeline-scroll" class="catalog-scroll rounded-lg border border-stone-200 bg-white" data-catalog-scroll role="region" aria-labelledby="timeline-title" tabindex="0">
-              <div class="sticky top-0 z-1 grid grid-cols-[5.1rem_minmax(0,1fr)_1rem] gap-3 border-b border-stone-200 bg-stone-100 px-3 py-2.5 text-xs font-semibold text-stone-600 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,0.88fr)_1rem] sm:px-4" aria-hidden="true">
-                <span id="order-label">Story era</span><span>Event</span><span class="hidden sm:inline">Title</span>
-              </div>
-              <ul id="timeline-rows" class="divide-y divide-stone-200">
-                {events.map(event => <li data-row={event.id}>
-                  <button type="button" data-event-link={event.id} aria-pressed={event.id === firstEvent.id} class="timeline-row grid min-h-17 w-full grid-cols-[5.1rem_minmax(0,1fr)_1rem] items-center gap-3 px-3 py-2.5 text-left hover:bg-stone-100 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,0.88fr)_1rem] sm:px-4">
-                    <span data-era class="text-xs font-bold text-stone-600 sm:text-sm">{event.era}</span>
-                    <span class="min-w-0">
-                      <span data-row-name class="block text-sm font-bold leading-snug text-stone-950">{event.spoiler ? event.teaser : event.name}</span>
-                      <span class="mt-1 block text-xs text-stone-500 sm:hidden">{eventTitles.get(event.title)?.name}</span>
-                    </span>
-                    <span class="hidden text-xs text-stone-600 sm:block">{eventTitles.get(event.title)?.name}</span>
-                    <Icon name="chevron" class="size-4 text-stone-500" />
-                  </button>
-                </li>)}
-              </ul>
-            </div>
-          </section>
-
-          <section id="characters" data-panel="characters" aria-labelledby="characters-title" hidden class="scroll-mt-5">
-            <h2 id="characters-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Characters</h2>
-            <div class="catalog-scroll mt-4 grid gap-2.5 sm:grid-cols-2" data-catalog-scroll role="region" aria-labelledby="characters-title" tabindex="0">
-              {catalog.characters.map(character => <button type="button" data-character={character.id} aria-pressed="false" class="character-card flex min-h-16 items-center gap-3 rounded-lg border border-stone-200 bg-white p-3 text-left hover:border-stone-400">
-                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-bold text-stone-700">{character.initials}</span>
-                <span class="min-w-0">
-                  <span class="block text-sm font-bold">{character.name}</span><span class="block text-xs text-stone-600">{character.subtitle}</span>
-                </span>
-                <Icon name="chevron" class="ml-auto size-4 shrink-0 text-stone-500" />
-              </button>)}
-            </div>
-          </section>
-
-          <section id="watchlist" data-panel="watchlist" aria-labelledby="watchlist-title" hidden class="scroll-mt-5">
-            <h2 id="watchlist-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Watchlist</h2>
-            <p id="watch-progress" class="mt-1 text-sm text-stone-600">0 of {totalTitles} released titles watched</p>
-            <div class="catalog-scroll mt-4 rounded-lg border border-stone-200 bg-white" data-catalog-scroll role="region" aria-labelledby="watchlist-title" tabindex="0">
-            <ul class="divide-y divide-stone-200">
-              {catalog.titles.map(title => {
-                const episodes = episodesByTitle.get(title.id);
-                return <li data-title-row={title.id}>
-                  <div class="flex min-h-16 items-center gap-3 px-3 py-2 sm:px-4">
-                    <Icon name="film" class="size-4 shrink-0 text-stone-500" />
-                    <div class="min-w-0">
-                      <p class="text-sm font-bold">{title.name}</p>
-                      <p class="mt-0.5 text-xs text-stone-600">{title.format} · {title.year}</p>
-                    </div>
-                    {title.status ? <span class="ml-auto shrink-0 rounded bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700">Announced</span>
-                      : <button class="watch-action ml-auto min-h-10 shrink-0 rounded-md border border-stone-300 px-2.5 text-xs font-semibold text-stone-700 hover:border-amber-700 hover:text-amber-900" type="button" data-watch={title.id} aria-pressed="false">{episodes ? 'Mark season watched' : 'Mark watched'}</button>}
-                  </div>
-                  {episodes && <details class="disclosure mx-3 sm:mx-4">
-                    <summary><span>Episodes <span data-episode-progress={title.id} class="ml-1 text-xs font-medium tabular-nums text-stone-600">0/{episodes.length} watched</span></span></summary>
-                    <ol class="disclosure-body divide-y divide-stone-100">
-                      {episodes.map(episode => <li class="flex min-h-12 items-center justify-between gap-3">
-                        <p class="text-sm"><span class="mr-2 text-xs text-stone-500">E{episode.number}</span>{episode.name}</p>
-                        <button type="button" data-watch={episode.id} aria-pressed="false" class="min-h-9 shrink-0 rounded-md border border-stone-300 px-2 text-xs font-semibold text-stone-700 hover:border-amber-700">Mark watched</button>
-                      </li>)}
-                    </ol>
-                  </details>}
-                </li>;
-              })}
-            </ul>
-            </div>
-          </section>
-
-          <section id="search-results" data-panel="search-results" aria-labelledby="search-title" hidden class="scroll-mt-5">
-            <div class="flex items-center justify-between gap-3">
-              <h2 id="search-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Search results</h2>
-              <button id="clear-search" type="button" class="min-h-10 rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold">Clear</button>
-            </div>
-            <div id="search-items" class="catalog-scroll mt-4" data-catalog-scroll role="region" aria-labelledby="search-title" tabindex="0"></div>
-          </section>
+        <div class="mb-3 flex justify-end sm:mb-4">
+          <div class="timeline-order inline-flex rounded-md border border-stone-200 bg-stone-100 p-0.5" aria-label="Timeline order">
+            <button class="order-button" type="button" data-order="story" aria-pressed="true">Story order</button>
+            <button class="order-button" type="button" data-order="release" aria-pressed="false">Release order</button>
+          </div>
         </div>
+        <div id="timeline-scroll" class="catalog-scroll rounded-lg border border-stone-200 bg-white" data-catalog-scroll role="region" aria-labelledby="timeline-title" tabindex="0">
+          <div class="sticky top-0 z-1 grid grid-cols-[5.1rem_minmax(0,1fr)_1rem] gap-3 border-b border-stone-200 bg-stone-100 px-3 py-2.5 text-xs font-semibold text-stone-600 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,0.88fr)_1rem] sm:px-4" aria-hidden="true">
+            <span id="order-label">Story era</span><span>Event</span><span class="hidden sm:inline">Title</span>
+          </div>
+          <ul id="timeline-rows" class="divide-y divide-stone-200">
+            {events.map(event => <li data-row={event.id}>
+              <button type="button" data-event-link={event.id} aria-pressed={event.id === firstEvent.id} class="timeline-row grid min-h-17 w-full grid-cols-[5.1rem_minmax(0,1fr)_1rem] items-center gap-3 px-3 py-2.5 text-left hover:bg-stone-100 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,0.88fr)_1rem] sm:px-4">
+                <span data-era class="text-xs font-bold text-stone-600 sm:text-sm">{event.era}</span>
+                <span class="min-w-0">
+                  <span data-row-name class="block text-sm font-bold leading-snug text-stone-950">{event.spoiler ? event.teaser : event.name}</span>
+                  <span class="mt-1 block text-xs text-stone-500 sm:hidden">{eventTitles.get(event.title)?.name}</span>
+                </span>
+                <span class="hidden text-xs text-stone-600 sm:block">{eventTitles.get(event.title)?.name}</span>
+                <Icon name="chevron" class="size-4 text-stone-500" />
+              </button>
+            </li>)}
+          </ul>
+        </div>
+      </section>
 
-        <aside id="inspector" aria-label="Story path and sources" class="mt-6 min-w-0 scroll-mt-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:border-l lg:border-stone-200 lg:pl-7 xl:pl-9">
-          <section class="rounded-lg border border-stone-200 bg-white px-4 py-4 sm:p-5">
-            <div class="flex flex-wrap items-center justify-between gap-x-2">
-              <div class="flex items-center gap-2 leading-tight text-stone-950">
-                <Icon name="route" class="size-5 text-amber-800" />
-                <h2 class="text-lg font-bold tracking-tight">Story path</h2>
+      <section id="characters" data-panel="characters" aria-labelledby="characters-title" hidden class="scroll-mt-5">
+        <h1 id="characters-title" class="text-3xl font-extrabold tracking-tight sm:text-4xl">Characters</h1>
+        <div class="catalog-scroll mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3" data-catalog-scroll role="region" aria-labelledby="characters-title" tabindex="0">
+          {catalog.characters.map(character => <button type="button" data-character={character.id} aria-pressed="false" class="character-card flex min-h-16 items-center gap-3 rounded-lg border border-stone-200 bg-white p-3 text-left hover:border-stone-400">
+            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-bold text-stone-700">{character.initials}</span>
+            <span class="min-w-0">
+              <span class="block text-sm font-bold">{character.name}</span><span class="block text-xs text-stone-600">{character.subtitle}</span>
+            </span>
+            <Icon name="chevron" class="ml-auto size-4 shrink-0 text-stone-500" />
+          </button>)}
+        </div>
+      </section>
+
+      <section id="watchlist" data-panel="watchlist" aria-labelledby="watchlist-title" hidden class="scroll-mt-5">
+        <h1 id="watchlist-title" class="text-3xl font-extrabold tracking-tight sm:text-4xl">Watchlist</h1>
+        <p id="watch-progress" class="mt-1 text-sm text-stone-600">0 of {totalTitles} released titles watched</p>
+        <div class="catalog-scroll mt-4 rounded-lg border border-stone-200 bg-white" data-catalog-scroll role="region" aria-labelledby="watchlist-title" tabindex="0">
+        <ul class="divide-y divide-stone-200">
+          {catalog.titles.map(title => {
+            const episodes = episodesByTitle.get(title.id);
+            return <li data-title-row={title.id}>
+              <div class="flex min-h-16 items-center gap-3 px-3 py-2 sm:px-4">
+                <Icon name="film" class="size-4 shrink-0 text-stone-500" />
+                <div class="min-w-0">
+                  <p class="text-sm font-bold">{title.name}</p>
+                  <p class="mt-0.5 text-xs text-stone-600">{title.format} · {title.year}</p>
+                </div>
+                {title.status ? <span class="ml-auto shrink-0 rounded bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700">Announced</span>
+                  : <button class="watch-action ml-auto min-h-10 shrink-0 rounded-md border border-stone-300 px-2.5 text-xs font-semibold text-stone-700 hover:border-amber-700 hover:text-amber-900" type="button" data-watch={title.id} aria-pressed="false">{episodes ? 'Mark season watched' : 'Mark watched'}</button>}
               </div>
-              <a href="/paths/" class="inline-flex min-h-9 items-center text-xs font-semibold text-amber-900 underline underline-offset-4">Find a path</a>
-            </div>
-            <select id="story-arc" aria-label="Story arc" class="mt-2 min-h-10 w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm font-semibold text-stone-800">
-              {catalog.arcs.map(arc => <option value={arc.id}>{arc.name}</option>)}
-            </select>
-            <ol id="story-path" class="my-4 flex items-stretch">
-              {initialArc.steps.map((step, index) => <li class="relative flex min-w-0 flex-1 flex-col items-center">
-                {index < initialArc.steps.length - 1 && <span class="absolute top-3 left-1/2 h-px w-full bg-stone-300" aria-hidden="true"></span>}
-                <button type="button" class="path-stop z-10 flex min-h-12 w-full flex-col items-center gap-2 px-1 text-center text-xs font-semibold text-stone-800 hover:text-amber-900" data-event-link={step.event} aria-pressed={step.event === firstEvent.id}>
-                  <span class="path-dot mt-1.5 size-3.5 rounded-full border-2 border-stone-400 bg-white ring-2 ring-white"></span><span>{step.short}</span>
-                </button>
-              </li>)}
-            </ol>
-            <div id="recommendation" class="border-t border-stone-200 pt-3 text-sm" aria-live="polite">
-              <p class="text-stone-600">Loading watchlist…</p>
-            </div>
-            <div id="crossover" hidden class="mt-3 border-t border-stone-200 pt-3"></div>
-            <details id="query-details" class="disclosure mt-3">
-              <summary>View Cypher</summary>
-              <pre id="query-text" class="mt-2 overflow-auto rounded-md bg-stone-100 p-3 text-xs text-stone-700">Loading query…</pre>
-              <p id="graph-status" role="status" class="mt-2 text-xs text-stone-600"></p>
-            </details>
-          </section>
+              {episodes && <details class="disclosure mx-3 sm:mx-4">
+                <summary><span>Episodes <span data-episode-progress={title.id} class="ml-1 text-xs font-medium tabular-nums text-stone-600">0/{episodes.length} watched</span></span></summary>
+                <ol class="disclosure-body divide-y divide-stone-100">
+                  {episodes.map(episode => <li class="flex min-h-12 items-center justify-between gap-3">
+                    <p class="text-sm"><span class="mr-2 text-xs text-stone-500">E{episode.number}</span>{episode.name}</p>
+                    <button type="button" data-watch={episode.id} aria-pressed="false" class="min-h-9 shrink-0 rounded-md border border-stone-300 px-2 text-xs font-semibold text-stone-700 hover:border-amber-700">Mark watched</button>
+                  </li>)}
+                </ol>
+              </details>}
+            </li>;
+          })}
+        </ul>
+        </div>
+      </section>
 
-        </aside>
-      </div>
-
+      <section id="search-results" data-panel="search-results" aria-labelledby="search-title" hidden class="scroll-mt-5">
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="search-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Search results</h2>
+          <button id="clear-search" type="button" class="min-h-10 rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold">Clear</button>
+        </div>
+        <div id="search-items" class="catalog-scroll mt-4" data-catalog-scroll role="region" aria-labelledby="search-title" tabindex="0"></div>
+      </section>
       <Footer>
         <a href="/updates/" class="underline underline-offset-4">Catalog updates</a>
         <span>{catalog.titles.length} titles · {catalog.characters.length} characters · {catalog.events.length} events</span>
       </Footer>
     </main>
-    <DetailDialog id="atlas-details" headingId="atlas-details-title" title="Sources">
-      <div id="evidence-content" data-entry={firstEvent.id} aria-live="polite">
-        <h3 class="font-bold tracking-tight">{firstEvent.name}</h3>
-        <p class="mt-1 text-xs text-stone-600">{firstEvent.label} · {eventTitles.get(firstEvent.title)?.name}</p>
-        <a class="mt-1 inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-amber-900 underline underline-offset-4" href={firstSource.url} target="_blank" rel="noopener noreferrer">{firstSource.label}<Icon name="diagonal" class="size-3" /></a>
-        <details class="disclosure mt-2">
-          <summary>Scene details</summary>
-          <div class="disclosure-body">
-            <p class="text-xs font-medium text-stone-600">{firstEvent.scene}</p>
-            <p class="mt-1">{firstEvent.detail}</p>
+    <DetailDialog id="atlas-details" headingId="atlas-details-title" title="Watch order" closeLabel="Close">
+      <button id="atlas-sheet-back" type="button" class="mb-2 min-h-11 rounded-sm text-sm font-semibold text-amber-900 underline underline-offset-4" hidden>Back</button>
+      <section id="watch-order-panel" aria-label="Watch order">
+        <label class="block text-sm font-semibold text-stone-700" for="story-arc">Story arc</label>
+        <select id="story-arc" class="mt-1 min-h-11 w-full rounded-md border border-stone-300 bg-white px-2.5 text-sm font-semibold text-stone-800">
+          {catalog.arcs.map(arc => <option value={arc.id}>{arc.name}</option>)}
+        </select>
+        <div id="watch-order-recommendation" class="my-4 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2" hidden>
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-stone-600">Watch next</p>
+              <p id="watch-order-next-label" class="mt-0.5 text-sm font-bold text-stone-950"></p>
+            </div>
+            <div class="flex shrink-0 items-center gap-1">
+              <button id="watch-reason-trigger" type="button" popovertarget="watch-reason" aria-label="Why this title?"
+                class="grid size-11 place-items-center rounded-md text-stone-600 hover:bg-stone-100 hover:text-stone-950">
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
+              </button>
+              <button id="watch-order-mark" type="button" aria-pressed="false" class="min-h-11 rounded-md bg-stone-900 px-2.5 text-xs font-semibold text-white hover:bg-stone-700">Mark watched</button>
+            </div>
           </div>
+          <div id="watch-reason" popover="auto" class="fixed inset-auto m-0 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-stone-200 bg-white px-4 pt-3.5 pb-2 text-sm text-stone-900 shadow-lg">
+            <p class="font-bold">Why this title?</p>
+            <p id="watch-reason-text" class="mt-1.5 leading-relaxed text-stone-700"></p>
+            <button id="watch-reason-source" type="button" class="min-h-11 rounded-sm text-xs font-semibold text-amber-900 underline underline-offset-4">View source</button>
+          </div>
+        </div>
+        <ol id="story-path" class="my-4 divide-y divide-stone-100">
+          {initialArc.steps.map(step => <li>
+            <button type="button" data-event-link={step.event} class="flex min-h-11 w-full items-center gap-3 rounded-sm px-2 py-1.5 text-left text-sm font-semibold hover:bg-stone-50">
+              {eventTitles.get(step.title)?.name}
+            </button>
+          </li>)}
+        </ol>
+        <details id="query-details" class="disclosure mt-3">
+          <summary>View Cypher</summary>
+          <pre id="query-text" class="overflow-auto rounded-md bg-stone-100 p-3 text-xs text-stone-700">Loading query…</pre>
+          <p id="graph-status" role="status" class="mt-2 text-xs text-stone-600"></p>
         </details>
-      </div>
+      </section>
+      <div id="evidence-content" hidden></div>
+      <p id="sheet-feedback" role="status" class="mt-2 text-sm text-red-800" hidden></p>
     </DetailDialog>
 
     <script>

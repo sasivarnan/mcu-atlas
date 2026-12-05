@@ -5,11 +5,12 @@ import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
 import { changedWatch, readPreference, rememberWatch, savePreference, saveWatchedList, catalogWatchList, watchIntent } from './watch-state';
 import type { Character, Event } from '../data/catalog';
-import { crossoverQuery, pathQuery } from './queries';
-import type { CharacterEvidence, Crossover, EventEvidence, StoryStop } from './queries';
+import { pathQuery } from './queries';
+import type { CharacterEvidence, EventEvidence, StoryStop } from './queries';
 
 type Panel = 'timeline' | 'characters' | 'watchlist';
 type GraphRequest = Record<string, unknown>;
+type SheetView = { kind: 'order' } | { kind: 'character' | 'event'; id: string };
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const all = <T extends HTMLElement = HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)];
@@ -23,7 +24,12 @@ const arcs = new Map(catalog.arcs.map(arc => [arc.id, arc]));
 const search = get<HTMLInputElement>('search');
 const catalogScrollRegions = all('[data-catalog-scroll]');
 const storyDetails = bindDetailDialog('atlas-details');
-const mobile = matchMedia('(max-width: 1023px)');
+const sheetHeading = get('atlas-details-title');
+const sheetBody = storyDetails.dialog.querySelector<HTMLElement>('[data-detail-body]')!;
+const watchOrder = get('watch-order-panel');
+const evidencePanel = get('evidence-content');
+const sheetBack = get<HTMLButtonElement>('atlas-sheet-back');
+const arcSelect = get<HTMLSelectElement>('story-arc');
 const spoilerKey = 'continuity:spoilers';
 const selectionKey = 'continuity:selection';
 
@@ -31,7 +37,8 @@ const watched = catalogWatchList(titles.keys(), catalog.episodes);
 let spoilers = readPreference<boolean>(spoilerKey, true) !== false;
 let activeArc = catalog.arcs[0].id;
 let activeEvent: string | undefined = catalog.events[0].id;
-let activeCharacter: string | undefined;
+let sheetView: SheetView | undefined;
+let sheetReturn: { view: SheetView; scrollTop: number; event: string; fromReason: boolean } | undefined;
 let activePanel: Panel = 'timeline';
 let activeOrder = 'story';
 let activeStops: StoryStop[] | undefined;
@@ -68,7 +75,7 @@ function startGraph() {
       ? `Relate WASM · persistent browser store · catalog v${info.version}`
       : `Relate WASM · session graph · catalog v${info.version}`;
     updateWatchedUI();
-    if (activeEvent) void renderEvidence();
+    void refreshSheetEvidence();
   });
   initialWatchSync.catch(error => {
     get('graph-status').textContent = 'The graph could not start. Reload to try again.';
@@ -95,8 +102,6 @@ function isHidden(event: Event) {
 function updateWatchedUI() {
   const count = [...titles.keys()].filter(id => hasWatchedTitle(id, watched, episodesByTitle)).length;
   const total = catalog.titles.filter(title => !title.status).length;
-  get('nav-count').textContent = String(count);
-  get('nav-count').classList.toggle('hidden', count === 0);
   get('watch-progress').textContent = `${count} of ${total} released titles watched`;
 
   for (const button of all<HTMLButtonElement>('[data-watch]')) {
@@ -178,53 +183,54 @@ function setPanelFromHash() {
   showPanel(current === 'characters' || current === 'watchlist' ? current : 'timeline', false);
 }
 
-function renderPath(stops: { short: string; event: string }[]) {
+function renderPath(stops: { title: string; event: string }[]) {
   const list = get('story-path');
-  const longArc = stops.length > 5;
-  list.classList.toggle('long-arc', longArc);
-  list.innerHTML = stops.map((step, index) => `
-    <li class="relative flex min-w-0 flex-1 flex-col items-center">
-      ${!longArc && index < stops.length - 1 ? '<span class="absolute top-3 left-1/2 h-px w-full bg-stone-300" aria-hidden="true"></span>' : ''}
-      <button type="button" class="path-stop z-10 flex min-h-12 w-full flex-col items-center gap-2 px-1 text-center text-xs font-semibold text-stone-800 hover:text-amber-900" data-event-link="${escape(step.event)}" aria-pressed="${step.event === activeEvent}">
-        <span class="path-dot mt-1.5 size-3.5 rounded-full border-2 border-stone-400 bg-white ring-2 ring-white"></span>
-        <span>${escape(step.short)}</span>
+  const focusedEvent = list.contains(document.activeElement) && (document.activeElement as HTMLElement).dataset.eventLink;
+  list.innerHTML = stops.map(step => {
+    const title = titles.get(step.title)!;
+    const status = title.status ? 'Announced' : hasWatchedTitle(title.id, watched, episodesByTitle) ? 'Watched' : '';
+    return `<li>
+      <button type="button" class="flex min-h-11 w-full items-center gap-3 rounded-sm px-2 py-1.5 text-left text-sm font-semibold hover:bg-stone-50" data-event-link="${escape(step.event)}">
+        <span class="min-w-0 flex-1">${escape(title.name)}</span>
+        ${status ? `<span class="shrink-0 text-xs font-medium text-stone-600">${status}</span>` : ''}
+        <span class="text-stone-500" aria-hidden="true">›</span>
       </button>
-    </li>`).join('');
+    </li>`;
+  }).join('');
+  if (focusedEvent) findSheetEvent(focusedEvent)?.focus({ preventScroll: true });
 }
 
-function renderRecommendation(stops: StoryStop[]) {
-  const next = stops.find(stop => !stop.watched && stop.status === 'released');
-  const resume = get('mobile-resume');
-  resume.hidden = !next;
-  get('mobile-next-title').textContent = next?.titleName ?? '';
+function renderRecommendation() {
+  const arc = arcs.get(activeArc)!;
+  const steps = activeStops ?? arc.steps;
+  const next = steps.find(step => !titles.get(step.title)?.status && !hasWatchedTitle(step.title, watched, episodesByTitle));
+  const episode = next && episodesByTitle.get(next.title)?.find(episode => !watched.has(episode.id));
+  const episodeText = episode ? `Episode ${episode.number} · ${episode.name}` : '';
+  const name = next ? titles.get(next.title)!.name : 'You’re caught up.';
+  const cardEpisode = get('watch-next-episode');
+  get('watch-next-arc').textContent = arc.name;
+  get('watch-next-title').textContent = name;
+  cardEpisode.textContent = episodeText;
+  cardEpisode.hidden = !episode;
   fitCatalogLists();
+
+  const recommendation = get('watch-order-recommendation');
+  const mark = get<HTMLButtonElement>('watch-order-mark');
   if (!next) {
-    get('recommendation').innerHTML = '<p class="font-semibold text-stone-900">You’re caught up.</p>';
+    if (recommendation.contains(document.activeElement)) arcSelect.focus({ preventScroll: true });
+    recommendation.hidden = true;
+    delete mark.dataset.watch;
     return;
   }
-
-  const upcomingEpisode = episodesByTitle.get(next.title)?.find(episode => !watched.has(episode.id));
-  get('recommendation').innerHTML = `
-    <div class="flex items-center justify-between gap-3">
-      <div class="min-w-0">
-        <p class="text-xs font-semibold text-stone-600">Watch next</p>
-        <p class="mt-0.5 font-bold text-stone-950">${escape(next.titleName)}</p>
-        ${upcomingEpisode ? `<p class="mt-1 text-xs text-stone-600">Episode ${upcomingEpisode.number} · ${escape(upcomingEpisode.name)}</p>` : ''}
-      </div>
-      <div class="flex shrink-0 items-center gap-1">
-        <button id="watch-reason-trigger" type="button" popovertarget="watch-reason" aria-label="Why this title?" class="grid size-10 place-items-center rounded-md text-stone-600 hover:bg-stone-100 hover:text-stone-950">
-          <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
-        </button>
-        <button type="button" data-watch="${escape(upcomingEpisode?.id ?? next.title)}" aria-pressed="false" class="min-h-9 rounded-md bg-stone-900 px-2.5 text-xs font-semibold text-white hover:bg-stone-700">Mark watched</button>
-      </div>
-    </div>
-    <div id="watch-reason" popover="auto" class="fixed inset-auto m-0 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-stone-200 bg-white px-4 pt-3.5 pb-2 text-sm text-stone-900 shadow-lg">
-      <p class="font-bold">Why this title?</p>
-      <p class="mt-1.5 leading-relaxed text-stone-700">${escape(next.reason)}</p>
-      <button type="button" data-event-link="${escape(next.event)}" class="min-h-9 rounded-sm text-xs font-semibold text-amber-900 underline underline-offset-4">View source</button>
-    </div>`;
-
-  configureWatchReason();
+  recommendation.hidden = false;
+  get('watch-order-next-label').textContent = episode ? `${name} · E${episode.number}` : name;
+  mark.dataset.watch = episode?.id ?? next.title;
+  mark.disabled = pendingWatches.has(mark.dataset.watch);
+  mark.setAttribute('aria-label', `Mark watched: ${episode ? `${name}, episode ${episode.number}` : name}`);
+  mark.setAttribute('aria-pressed', 'false');
+  mark.textContent = 'Mark watched';
+  get('watch-reason-text').textContent = next.reason;
+  get('watch-reason-source').dataset.eventLink = next.event;
 }
 
 function configureWatchReason() {
@@ -274,70 +280,83 @@ function configureWatchReason() {
   popup.querySelector('button')?.addEventListener('click', () => popup.hidePopover());
 }
 
-function renderCrossovers(crossovers: Crossover[]) {
-  const panel = get('crossover');
-  panel.hidden = crossovers.length === 0;
-  panel.innerHTML = crossovers.length === 0 ? '' : `
-    <p class="text-xs font-semibold text-stone-600">Crossovers</p>
-    <ul class="mt-1 space-y-1">${crossovers.map(item => `<li><button type="button" data-bridge="${escape(item.arc)}" data-bridge-event="${escape(item.event)}" class="flex min-h-10 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-amber-900 hover:underline"><span>${escape(item.arcName)} <span class="font-normal text-stone-600">via ${escape(item.titleName)}</span></span><span aria-hidden="true">›</span></button></li>`).join('')}</ul>`;
-}
-
 async function refreshPath() {
   const request = ++pathRequest;
   try {
-    const { stops, crossovers } = await queryGraph<{ stops: StoryStop[]; crossovers: Crossover[] }>({ type: 'path', arc: activeArc });
+    const { stops } = await queryGraph<{ stops: StoryStop[] }>({ type: 'path', arc: activeArc });
     if (request !== pathRequest) return;
     if (!stops.length) throw new Error('No story path found');
     activeStops = stops;
     renderPath(stops);
-    renderRecommendation(stops);
-    renderCrossovers(crossovers);
-    if (activeCharacter) await refreshCharacter(activeCharacter);
+    renderRecommendation();
   } catch (error) {
     if (request !== pathRequest) return;
-    get('recommendation').textContent = 'Watch recommendations are unavailable. Reload to retry.';
+    get('graph-status').textContent = 'Live watch order could not load.';
     console.error(error);
   }
 }
 
-function selectArc(id: string, initialEvent?: string) {
+function selectArc(id: string) {
   const arc = arcs.get(id);
   if (!arc) return;
 
   activeArc = id;
-  savePreference(selectionKey, { arc: activeArc, event: initialEvent ?? activeEvent });
+  savePreference(selectionKey, { arc: activeArc, event: activeEvent });
   activeStops = undefined;
-  renderCrossovers([]);
-  get<HTMLSelectElement>('story-arc').value = id;
-  get('recommendation').innerHTML = '<p class="text-stone-600">Loading watchlist…</p>';
-  if (initialEvent) {
-    activeEvent = initialEvent;
-    activeCharacter = undefined;
-    clearCharacterSelection();
-    renderRows();
-    void renderEvidence();
-  }
+  arcSelect.value = id;
   renderPath(arc.steps);
+  renderRecommendation();
   void refreshPath();
 }
 
-function clearCharacterSelection() {
-  for (const button of all('[data-character]')) button.setAttribute('aria-pressed', 'false');
+function findSheetEvent(id: string) {
+  const list = sheetView?.kind === 'order' ? get('story-path') : evidencePanel;
+  return [...list.querySelectorAll<HTMLButtonElement>('[data-event-link]')]
+    .find(button => button.dataset.eventLink === id);
+}
+
+function showSheet(view: SheetView, trigger?: HTMLElement) {
+  sheetView = view;
+  watchOrder.hidden = view.kind !== 'order';
+  evidencePanel.hidden = view.kind === 'order';
+  sheetBack.hidden = !sheetReturn;
+  sheetBack.textContent = sheetReturn?.view.kind === 'character' ? 'Back to character' : 'Back to watch order';
+  get('sheet-feedback').hidden = true;
+  for (const button of all('[data-character]')) {
+    button.setAttribute('aria-pressed', String(view.kind === 'character' && button.dataset.character === view.id));
+  }
+  if (view.kind === 'order') {
+    ++evidenceRequest;
+    sheetHeading.textContent = 'Watch order';
+  } else {
+    void refreshSheetEvidence();
+  }
+  storyDetails.open(trigger);
+  sheetBody.scrollTop = 0;
+  sheetHeading.focus({ preventScroll: true });
 }
 
 function selectEvent(id: string, trigger: HTMLElement) {
-  const event = events.get(id);
-  if (!event) return;
+  if (!events.has(id)) return;
+  if (trigger.closest('#timeline-rows')) {
+    activeEvent = id;
+    renderRows();
+    savePreference(selectionKey, { arc: activeArc, event: activeEvent });
+  }
+  if (storyDetails.dialog.open && sheetView && sheetView.kind !== 'event') {
+    sheetReturn = { view: sheetView, scrollTop: sheetBody.scrollTop, event: id, fromReason: trigger.id === 'watch-reason-source' };
+  }
+  showSheet({ kind: 'event', id }, trigger);
+}
 
-  activeEvent = id;
-  activeCharacter = undefined;
-  clearCharacterSelection();
-  renderRows();
-  if (!event.arcs.includes(activeArc)) selectArc(event.arcs[0]);
-  else renderPath(activeStops ?? arcs.get(activeArc)!.steps);
-  savePreference(selectionKey, { arc: activeArc, event: activeEvent });
-  void renderEvidence();
-  storyDetails.open(trigger);
+function returnInSheet() {
+  const previous = sheetReturn;
+  if (!previous) return;
+  sheetReturn = undefined;
+  showSheet(previous.view);
+  const target = previous.fromReason ? get('watch-reason-trigger') : findSheetEvent(previous.event);
+  target?.focus({ preventScroll: true });
+  sheetBody.scrollTop = previous.scrollTop;
 }
 
 function linkSource(label: string, url: string) {
@@ -348,11 +367,9 @@ function showEventEvidence(event: Event, evidence?: EventEvidence) {
   const title = titles.get(event.title)!;
   const source = catalog.sources[event.source];
   const hidden = isHidden(event);
-  const panel = get('evidence-content');
-  const expanded = panel.dataset.entry === event.id && panel.querySelector('details')?.open;
-  panel.dataset.entry = event.id;
-  panel.innerHTML = `
-    <h3 class="font-bold tracking-tight">${escape(hidden ? currentEventName(event) : (evidence?.name ?? event.name))}</h3>
+  const expanded = evidencePanel.dataset.entry === event.id && evidencePanel.querySelector('details')?.open;
+  sheetHeading.textContent = hidden ? currentEventName(event) : (evidence?.name ?? event.name);
+  showEvidenceContent(event.id, `
     <p class="mt-1 text-xs text-stone-600">${hidden ? 'Spoiler hidden' : escape(evidence?.label ?? event.label)} · ${escape(evidence?.titleName ?? title.name)}</p>
     ${hidden ? `
       <button type="button" data-watch="${escape(event.episode ?? title.id)}" aria-pressed="false" class="mt-2 min-h-9 rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold hover:border-amber-700">${event.episode ? `Mark episode ${episodes.get(event.episode)?.number} watched` : 'Mark watched'}</button>` : `
@@ -363,22 +380,21 @@ function showEventEvidence(event: Event, evidence?: EventEvidence) {
           <p class="text-xs font-medium text-stone-600">${escape(evidence?.scene ?? event.scene)}</p>
           <p class="mt-1">${escape(evidence?.detail ?? event.detail)}</p>
         </div>
-      </details>`}`;
+      </details>`}`);
 }
 
-async function renderEvidence() {
-  const event = activeEvent && events.get(activeEvent);
-  if (!event) return;
-  const request = ++evidenceRequest;
-  showEventEvidence(event);
-  if (isHidden(event)) return;
-
-  try {
-    const result = await queryGraph<EventEvidence>({ type: 'event', id: event.id });
-    if (request === evidenceRequest) showEventEvidence(event, result);
-  } catch {
-    return;
-  }
+function showEvidenceContent(id: string, markup: string) {
+  const focused = document.activeElement as HTMLElement | null;
+  const event = evidencePanel.contains(focused) ? focused?.dataset.eventLink : undefined;
+  const focusInPanel = evidencePanel.contains(focused);
+  const sameEntry = evidencePanel.dataset.entry === id;
+  const scrollTop = sheetBody.scrollTop;
+  evidencePanel.dataset.entry = id;
+  evidencePanel.innerHTML = markup;
+  if (event) findSheetEvent(event)?.focus({ preventScroll: true });
+  else if (focusInPanel && focused?.tagName === 'SUMMARY') evidencePanel.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
+  else if (focusInPanel) sheetHeading.focus({ preventScroll: true });
+  if (sameEntry) sheetBody.scrollTop = scrollTop;
 }
 
 function showCharacterEvidence(character: Character, evidence?: CharacterEvidence) {
@@ -387,46 +403,40 @@ function showCharacterEvidence(character: Character, evidence?: CharacterEvidenc
     const event = events.get(id);
     return event ? [event] : [];
   }) ?? catalog.events.filter(event => event.characters.includes(character.id));
-  const panel = get('evidence-content');
-  const expanded = panel.dataset.entry === character.id && panel.querySelector('details')?.open;
-  panel.dataset.entry = character.id;
-  panel.innerHTML = `
-    <h3 class="font-bold tracking-tight">${escape(character.name)}</h3>
+  sheetHeading.textContent = character.name;
+  showEvidenceContent(character.id, `
+    <p class="text-sm text-stone-600">${escape(character.subtitle)}</p>
     ${linkSource(evidence?.sourceLabel ?? source.label, evidence?.sourceUrl ?? source.url)}
-    ${related.length ? `<details class="disclosure mt-2" ${expanded ? 'open' : ''}>
-      <summary>Related events</summary>
+    ${related.length ? `<section class="mt-4 border-t border-stone-200 pt-3" aria-labelledby="related-events-title">
+      <h3 id="related-events-title" class="text-sm font-bold">Related events</h3>
       <ul class="divide-y divide-stone-200">
-        ${related.map(event => `<li><button type="button" data-event-link="${escape(event.id)}" class="flex min-h-10 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-stone-700 hover:text-amber-900">${escape(currentEventName(event))}<span aria-hidden="true">›</span></button></li>`).join('')}
+        ${related.sort(compareStoryEvents).map(event => `<li><button type="button" data-event-link="${escape(event.id)}" class="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-stone-700 hover:text-amber-900">${escape(currentEventName(event))}<span aria-hidden="true">›</span></button></li>`).join('')}
       </ul>
-    </details>` : ''}`;
+    </section>` : ''}`);
 }
 
-async function refreshCharacter(id: string) {
-  const character = characters.get(id);
-  if (!character) return;
+async function refreshSheetEvidence() {
+  const view = sheetView;
+  if (!view || view.kind === 'order') return;
   const request = ++evidenceRequest;
-  showCharacterEvidence(character);
   try {
-    const result = await queryGraph<CharacterEvidence>({ type: 'character', id });
-    if (request === evidenceRequest) showCharacterEvidence(character, result);
-  } catch {
-    return;
-  }
+    if (view.kind === 'event') {
+      const event = events.get(view.id)!;
+      showEventEvidence(event);
+      if (isHidden(event)) return;
+      const result = await queryGraph<EventEvidence>({ type: 'event', id: event.id });
+      if (request === evidenceRequest) showEventEvidence(event, result);
+    } else {
+      const character = characters.get(view.id)!;
+      showCharacterEvidence(character);
+      const result = await queryGraph<CharacterEvidence>({ type: 'character', id: character.id });
+      if (request === evidenceRequest) showCharacterEvidence(character, result);
+    }
+  } catch { return; }
 }
 
 function selectCharacter(id: string, trigger: HTMLElement) {
-  const character = characters.get(id);
-  if (!character) return;
-  activeCharacter = id;
-  activeEvent = undefined;
-  for (const button of all('[data-character]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.character === id));
-  }
-  if (!character.arcs.includes(activeArc)) selectArc(character.arcs[0]);
-  else renderPath(activeStops ?? arcs.get(activeArc)!.steps);
-  renderRows();
-  void refreshCharacter(id);
-  storyDetails.open(trigger);
+  if (characters.has(id)) showSheet({ kind: 'character', id }, trigger);
 }
 
 async function applyWatchIntent(id: string, next: boolean) {
@@ -446,7 +456,8 @@ window.addEventListener('storage', event => {
   const units = episodesByTitle.get(id)?.map(episode => episode.id) ?? [id];
   void Promise.all(units.map(unit => applyWatchIntent(unit, watchIntent(unit) ?? intent))).then(() => {
     updateWatchedUI();
-    if (activeEvent) void renderEvidence();
+    renderRecommendation();
+    void refreshSheetEvidence();
     void refreshPath();
   }, console.error);
 });
@@ -460,6 +471,8 @@ async function toggleWatched(id: string) {
   const affected = new Set([id, ...units]);
   const buttonList = () => all<HTMLButtonElement>('[data-watch]').filter(button => affected.has(button.dataset.watch!));
   for (const button of buttonList()) button.disabled = true;
+  get('watch-feedback').hidden = true;
+  get('sheet-feedback').hidden = true;
 
   try {
     startGraph();
@@ -468,11 +481,13 @@ async function toggleWatched(id: string) {
     for (const unit of units) rememberWatch(unit, next);
     await Promise.all(units.map(unit => applyWatchIntent(unit, next)));
     updateWatchedUI();
-    if (activeEvent) void renderEvidence();
+    renderRecommendation();
+    void refreshSheetEvidence();
     void refreshPath();
   } catch (error) {
-    get('graph-status').textContent = 'Watch progress could not be saved. Reload and try again.';
-    get<HTMLDetailsElement>('query-details').open = true;
+    const feedback = get(storyDetails.dialog.open ? 'sheet-feedback' : 'watch-feedback');
+    feedback.textContent = 'Watch progress could not be saved. Try again.';
+    feedback.hidden = false;
     console.error(error);
   } finally {
     for (const unit of units) pendingWatches.delete(unit);
@@ -509,7 +524,7 @@ function runSearch() {
 document.addEventListener('click', event => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('a,button');
   if (!target) return;
-  const { nav, order, bridge, bridgeEvent, eventLink, watch, character, characterResult, titleResult } = target.dataset;
+  const { nav, order, eventLink, watch, character, characterResult, titleResult } = target.dataset;
 
   if (nav) {
     event.preventDefault();
@@ -519,15 +534,15 @@ document.addEventListener('click', event => {
     renderRows();
     get('timeline-scroll').scrollTop = 0;
     target.focus();
-  } else if (bridge) {
-    selectArc(bridge, bridgeEvent);
-    if (bridgeEvent) storyDetails.open(target);
+  } else if (target.id === 'open-watch-order') {
+    showSheet({ kind: 'order' }, target);
+  } else if (target === sheetBack) {
+    returnInSheet();
   } else if (eventLink) {
     selectEvent(eventLink, target);
   } else if (watch) {
     void toggleWatched(watch);
   } else if (character || characterResult) {
-    if (characterResult) showPanel('characters');
     selectCharacter((character ?? characterResult)!, target);
   } else if (titleResult) {
     showPanel('watchlist');
@@ -537,8 +552,7 @@ document.addEventListener('click', event => {
     savePreference(spoilerKey, spoilers);
     spoilerControls();
     renderRows();
-    if (activeEvent) void renderEvidence();
-    if (activeCharacter) void refreshCharacter(activeCharacter);
+    void refreshSheetEvidence();
     if (search.value) runSearch();
   } else if (target.id === 'clear-search') {
     showPanel(activePanel, false);
@@ -546,9 +560,12 @@ document.addEventListener('click', event => {
   }
 });
 
-get<HTMLSelectElement>('story-arc').addEventListener('change', event => {
-  const id = (event.currentTarget as HTMLSelectElement).value;
-  selectArc(id, arcs.get(id)?.steps[0].event);
+arcSelect.addEventListener('change', () => selectArc(arcSelect.value));
+storyDetails.dialog.addEventListener('close', () => {
+  sheetView = undefined;
+  sheetReturn = undefined;
+  ++evidenceRequest;
+  for (const button of all('[data-character][aria-pressed="true"]')) button.setAttribute('aria-pressed', 'false');
 });
 
 get<HTMLFormElement>('search-form').addEventListener('submit', event => {
@@ -557,6 +574,7 @@ get<HTMLFormElement>('search-form').addEventListener('submit', event => {
 });
 search.addEventListener('input', runSearch);
 document.addEventListener('keydown', event => {
+  if (storyDetails.dialog.open) return;
   if (event.key === '/' && !event.ctrlKey && !event.metaKey && !(event.target instanceof HTMLInputElement)) {
     event.preventDefault();
     search.focus();
@@ -569,12 +587,13 @@ window.addEventListener('resize', fitCatalogLists);
 
 setPanelFromHash();
 spoilerControls();
-updateWatchedUI();
-get('query-text').textContent = `${pathQuery}\n\n${crossoverQuery}`;
 const selection = readPreference<{ arc?: string; event?: string }>(selectionKey, {});
-requestAnimationFrame(() => setTimeout(() => {
-  if (selection.arc && arcs.has(selection.arc)) {
-    const event = selection.event && events.get(selection.event);
-    selectArc(selection.arc, event && event.arcs.includes(selection.arc) ? event.id : arcs.get(selection.arc)?.steps[0].event);
-  } else void refreshPath();
-}, 0));
+if (selection.arc && arcs.has(selection.arc)) activeArc = selection.arc;
+if (selection.event && events.has(selection.event)) activeEvent = selection.event;
+arcSelect.value = activeArc;
+updateWatchedUI();
+renderPath(arcs.get(activeArc)!.steps);
+renderRecommendation();
+get('query-text').textContent = pathQuery;
+configureWatchReason();
+requestAnimationFrame(() => setTimeout(() => void refreshPath(), 0));

@@ -19,7 +19,7 @@ For the production build, run `npm run build` and `npm run preview`. Deploy `dis
 
 1. Open **Find a path**. Run **First Steps → Doomsday**. The route crosses two events. The middle edge cites the studio announcement.
 2. Try **Endgame → Loki** with the spoiler shield enabled. The route is withheld with a fresh watch history. **Try a sample watch history** reveals the sourced path without changing your watchlist.
-3. Open **Watchlist**, expand a supported season, and mark individual episodes or the season. In **Timeline**, mark **The Avengers** watched. The Loki arc advances to **Avengers: Endgame**. Reload to check persistence and use the info icon to see the recommendation rationale.
+3. Open **Watchlist**, expand a supported season, and mark individual episodes or the season. In **Timeline**, open **View watch order**, select the Loki arc, and mark **The Avengers** watched. The recommendation advances to **Avengers: Endgame**. Reload to check persistence and use the info icon to see the recommendation rationale.
 4. Open **Graph** and search for **Avengers: Doomsday**. Switch between **Direct links** and **Two hops**, follow a connection, then use **Previous node** or **Full map** to go back. **Details** opens the relevant facts and source links. Open **View Cypher** on a path or timeline to see the query behind the result.
 
 ## How Relate is used
