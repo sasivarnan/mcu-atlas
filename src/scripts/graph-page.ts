@@ -5,6 +5,7 @@ import type { GraphEdge, GraphNode, Kind } from '../data/graph';
 import { graphMarkers, isGraphLandmark, isGraphReferenceEdge } from '../data/graph-visuals';
 import { bindDetailDialog } from './detail-dialog';
 import { createGraphClient } from './graph-client';
+import { createMapMotion, reducedMotion } from './map-motion';
 import { changedWatch, readPreference, savePreference, catalogWatchList } from './watch-state';
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,7 +24,7 @@ const searchResults = element<HTMLUListElement>('graph-search-results');
 const filter = element<HTMLSelectElement>('graph-filter');
 const canvas = element('graph-canvas');
 const viewport = element('graph-viewport');
-const mapDiagram = element('crossover-diagram');
+const highlightMap = createMapMotion(element('crossover-diagram'));
 const mapPanel = element('crossover-panel');
 const catalogPanel = element('catalog-panel');
 const viewButtons = document.querySelectorAll<HTMLButtonElement>('[data-graph-view]');
@@ -36,6 +37,10 @@ let graph: cytoscape.Core | undefined;
 let catalogLoad: Promise<void> | undefined;
 let view: 'map' | 'catalog' = 'map';
 let preserveViewport = false;
+let hoveredMapKey: string | undefined;
+let focusedMapKey: string | undefined;
+let frameSearchOnClose = false;
+const cameraMotion = { duration: 320, easing: 'ease-out-cubic' } as const;
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, classes: string, content?: string) {
   const node = document.createElement(tag);
@@ -160,6 +165,7 @@ function selectNode(key: string, trigger?: HTMLElement) {
   url.searchParams.set('node', shareKey(key));
   history.replaceState(null, '', url);
   selectedKey = key;
+  frameSearchOnClose ||= view === 'catalog' && Boolean(trigger?.closest('[role="search"]'));
   graph?.elements(':selected').unselect();
   graph?.getElementById(key).select();
   highlightMap(key);
@@ -169,13 +175,8 @@ function selectNode(key: string, trigger?: HTMLElement) {
   graphDetails.open(trigger);
 }
 
-function highlightMap(key?: string) {
-  const mapKey = key && [...mapDiagram.querySelectorAll<HTMLButtonElement>('[data-map-node]')]
-    .some(pin => pin.dataset.mapNode === key) ? key : undefined;
-  for (const link of mapDiagram.querySelectorAll<SVGPathElement>('[data-map-from]')) {
-    if (mapKey) link.dataset.active = String(link.dataset.mapFrom === mapKey || link.dataset.mapTo === mapKey);
-    else delete link.dataset.active;
-  }
+function previewMapFocus() {
+  highlightMap(hoveredMapKey ?? focusedMapKey ?? selectedKey);
 }
 
 async function showCatalog() {
@@ -237,6 +238,7 @@ function updateGraphHighlights() {
   const matches = new Set(matchingNodes().map(([key]) => key));
   const filtering = Boolean(searchField.value.trim() || (view === 'catalog' && filter.value));
   const focus = selectedKey ? network.getElementById(selectedKey).closedNeighborhood() : undefined;
+  const labelNeighborhood = Boolean(focus && focus.nodes().length <= 12);
 
   network.batch(() => {
     network.elements().removeClass('faded focused');
@@ -249,9 +251,10 @@ function updateGraphHighlights() {
       const key = element.id();
       const node = nodes.get(key)!;
       const match = matches.has(key);
-      if (filtering && !match && key !== selectedKey) element.addClass('faded');
+      const focused = element.hasClass('focused');
+      if (filtering && !match && !focused) element.addClass('faded');
       const showLabel = key === selectedKey || isGraphLandmark(node)
-        || (filtering && match && matches.size <= 12);
+        || (focused && labelNeighborhood) || (filtering && match && matches.size <= 12);
       element.data('label', showLabel ? nodeName(node) : '');
     });
     if (filtering) {
@@ -366,7 +369,10 @@ async function initializeGraphCanvas() {
       updateGraphHighlights();
     }
   });
-  network.on('dragpan scrollzoom pinchzoom', () => { preserveViewport = true; });
+  network.on('dragpan scrollzoom pinchzoom', () => {
+    preserveViewport = true;
+    network.stop(true);
+  });
   new ResizeObserver(() => {
     network.resize();
     if (!preserveViewport) fitAndReveal();
@@ -374,20 +380,36 @@ async function initializeGraphCanvas() {
   updateGraphHighlights();
 }
 
+function frameGraph(network: cytoscape.Core, elements: cytoscape.CollectionArgument, padding: number) {
+  preserveViewport = true;
+  network.stop(true);
+  if (reducedMotion.matches) network.fit(elements, padding);
+  else network.animate({ fit: { eles: elements, padding } }, cameraMotion);
+}
+
+async function frameSelectedNode() {
+  await showCatalog();
+  if (!graph || view !== 'catalog' || !selectedKey) return;
+  frameGraph(graph, graph.getElementById(selectedKey).closedNeighborhood(), Math.min(56, canvas.clientWidth / 7));
+  updateGraphHighlights();
+}
+
 async function locateSelectedNode() {
   if (!selectedKey) return;
+  frameSearchOnClose = false;
   graphDetails.dialog.close();
   searchField.value = '';
   filter.value = '';
   setView('catalog');
-  await showCatalog();
-  if (!graph || view !== 'catalog' || !selectedKey) return;
-  const selected = graph.getElementById(selectedKey);
-  preserveViewport = true;
-  graph.fit(selected.closedNeighborhood(), Math.min(56, canvas.clientWidth / 7));
-  updateGraphHighlights();
-  canvas.focus({ preventScroll: true });
+  await frameSelectedNode();
+  if (view === 'catalog') canvas.focus({ preventScroll: true });
 }
+
+graphDetails.dialog.addEventListener('close', () => {
+  if (view === 'map') highlightMap(selectedKey, true);
+  if (view === 'catalog' && frameSearchOnClose) void frameSelectedNode();
+  frameSearchOnClose = false;
+});
 
 function updateSpoilerState() {
   element('spoiler-toggle').setAttribute('aria-checked', String(shield));
@@ -414,23 +436,40 @@ document.addEventListener('click', event => {
   if (target?.dataset.zoom && graph) {
     preserveViewport = true;
     if (target.dataset.zoom === 'fit') {
-      graph.fit(undefined, Math.min(34, canvas.clientWidth / 12));
+      frameGraph(graph, graph.elements(), Math.min(34, canvas.clientWidth / 12));
       return;
     }
     const multiplier = target.dataset.zoom === 'in' ? 1.25 : 0.8;
-    graph.zoom({
-      level: graph.zoom() * multiplier,
+    const zoom = {
+      level: Math.min(graph.maxZoom(), Math.max(graph.minZoom(), graph.zoom() * multiplier)),
       renderedPosition: { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 },
-    });
+    };
+    graph.stop(true);
+    if (reducedMotion.matches) graph.zoom(zoom);
+    else graph.animate({ zoom }, cameraMotion);
   }
   if (!target?.dataset.pickNode && !(event.target as Element).closest('[role="search"]')) searchResults.hidden = true;
 });
 
-for (const pin of mapDiagram.querySelectorAll<HTMLButtonElement>('[data-map-node]')) {
-  pin.addEventListener('pointerenter', () => highlightMap(pin.dataset.mapNode));
-  pin.addEventListener('pointerleave', () => highlightMap(selectedKey));
-  pin.addEventListener('focus', () => highlightMap(pin.dataset.mapNode));
-  pin.addEventListener('blur', () => highlightMap(selectedKey));
+for (const pin of mapPanel.querySelectorAll<HTMLButtonElement>('[data-map-node], [data-map-focus]')) {
+  const key = pin.dataset.mapNode ?? pin.dataset.mapFocus;
+  pin.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'touch') return;
+    hoveredMapKey = key;
+    previewMapFocus();
+  });
+  pin.addEventListener('pointerleave', () => {
+    hoveredMapKey = undefined;
+    previewMapFocus();
+  });
+  pin.addEventListener('focus', () => {
+    focusedMapKey = key;
+    previewMapFocus();
+  });
+  pin.addEventListener('blur', () => {
+    focusedMapKey = undefined;
+    previewMapFocus();
+  });
 }
 
 searchField.addEventListener('input', () => {

@@ -10,7 +10,7 @@ MCU atlas helps returning MCU fans trace a story across titles and identify what
 Relate WASM runs inside a browser Web Worker. Parameterized Cypher finds a path across event, title, and character relationships. A blocked-event set excludes unwatched spoilers before selecting a path. Cypher also finds crossover titles and joins watched status to a curated arc. The atlas persists watch state to an origin-private Relate store. The read-only [fixture](../examples/mcu-atlas.rl) is a portable snapshot of the same public catalog and contains no user data.
 
 **Tools and disclosures**  
-Astro, TypeScript, Tailwind CSS v4, Cytoscape.js, Relate WASM, and the Relate Node client for the offline fixture and migration check. Codex assisted with implementation and tests. OpenAI ImageGen generated design studies and the original archive illustration. The app uses curated summaries and editorial connections with cited sources.
+Astro, TypeScript, Tailwind CSS v4, D3 Selection and D3 Transition for the crossover map, Cytoscape.js for the full graph, Relate WASM, and the Relate Node client for the offline fixture and migration check. Codex assisted with implementation and tests. OpenAI ImageGen generated design studies and the original archive illustration. The app uses curated summaries and editorial connections with cited sources.
 
 ## Demo walkthrough
 

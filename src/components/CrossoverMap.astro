@@ -55,7 +55,7 @@ const { arcs, titles, links } = crossoverMap(catalog);
       {catalog.arcs.map(arc => (
         <li class="border-b border-stone-100 last:border-b-0">
           <button type="button" class="group flex min-h-12 w-full items-center justify-between gap-2 rounded-sm text-left text-sm font-semibold text-stone-700 hover:text-amber-900"
-            data-pick-node={`Arc:${arc.id}`}>
+            data-map-focus={`Arc:${arc.id}`} data-pick-node={`Arc:${arc.id}`}>
             <span>{arc.name}</span>
             <Icon name="chevron" class="size-3.5 shrink-0 text-stone-400 group-hover:text-amber-800" />
           </button>

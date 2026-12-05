@@ -158,8 +158,17 @@ html:has(.detail-dialog[open]) {
   stroke-linecap: round;
 }
 
-.map-link[data-active="true"] { stroke-opacity: 1; stroke-width: 2.6; }
-.map-link[data-active="false"] { stroke-opacity: .19; }
+@media (prefers-reduced-motion: reduce) {
+  .map-link[data-active="true"] { stroke-opacity: 1; stroke-width: 2.6; }
+  .map-link[data-active="false"] { stroke-opacity: .19; }
+}
+
+.map-trace {
+  fill: none;
+  stroke: var(--map-color);
+  stroke-width: 3.25;
+  stroke-linecap: round;
+}
 
 .map-pin {
   @apply absolute z-1 inline-flex min-h-11 max-w-[23%] -translate-1/2 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm leading-tight font-semibold;
@@ -169,6 +178,11 @@ html:has(.detail-dialog[open]) {
 }
 
 .map-pin:focus-visible { outline-color: var(--color-amber-300); }
+.map-pin[data-relevant="false"] { opacity: .7; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-pin { transition: opacity 190ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out; }
+}
 
 .map-arc {
   @apply border-slate-700 bg-slate-900 text-slate-100 shadow-sm hover:border-slate-400 hover:bg-slate-800;
