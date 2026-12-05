@@ -228,6 +228,10 @@ html:has(.detail-dialog[open]) {
 
 #timeline-scroll { scroll-padding-block-start: 2.5rem; }
 
+@media (max-width: 39.99rem) {
+  .timeline-order .order-button { @apply px-2 text-xs; }
+}
+
 .crossover-field {
   container-type: inline-size;
   background-color: var(--color-slate-950);

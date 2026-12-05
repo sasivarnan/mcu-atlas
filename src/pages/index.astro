@@ -47,7 +47,7 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
       </div>
     </header>
 
-    <main id="atlas" class="mx-auto max-w-360 px-4 pt-7 pb-12 sm:px-7 sm:pt-10 xl:px-10 xl:pt-11">
+    <main id="atlas" class="mx-auto max-w-360 px-4 pt-5 pb-12 sm:px-7 sm:pt-10 xl:px-10 xl:pt-11">
       <div class="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.48fr)] xl:gap-x-10">
         <section class="lg:col-start-1 lg:row-start-1">
           <h1 class="max-w-4xl text-[clamp(2.25rem,4.5vw,4rem)] leading-[1.02] font-extrabold tracking-[-0.06em] text-stone-950">Explore the MCU</h1>
@@ -57,11 +57,11 @@ const totalTitles = catalog.titles.filter(title => !title.status).length;
           </a>
         </section>
 
-        <div class="min-w-0 pt-6 sm:pt-7 lg:col-start-1 lg:row-start-2">
+        <div class="min-w-0 pt-4 sm:pt-7 lg:col-start-1 lg:row-start-2">
           <section id="timeline" data-panel="timeline" aria-labelledby="timeline-title" class="scroll-mt-5">
-            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <h2 id="timeline-title" class="text-2xl font-extrabold tracking-tight sm:text-[2rem]">Story timeline</h2>
-              <div class="inline-flex rounded-md border border-stone-200 bg-stone-100 p-0.5" aria-label="Timeline order">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
+              <h2 id="timeline-title" class="text-xl font-extrabold tracking-tight sm:text-[2rem]">Story timeline</h2>
+              <div class="timeline-order inline-flex rounded-md border border-stone-200 bg-stone-100 p-0.5" aria-label="Timeline order">
                 <button class="order-button" type="button" data-order="story" aria-pressed="true">Story order</button>
                 <button class="order-button" type="button" data-order="release" aria-pressed="false">Release order</button>
               </div>
