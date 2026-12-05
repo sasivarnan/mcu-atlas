@@ -4,7 +4,21 @@ Find out how two MCU stories connect and what to watch next. MCU atlas is an uno
 
 [Live atlas](https://sasivarnan.github.io/mcu-atlas/) · [Find a path](https://sasivarnan.github.io/mcu-atlas/paths/) · [Catalog updates](https://sasivarnan.github.io/mcu-atlas/updates/) · [Devpost draft and tool disclosures](docs/DEMO.md)
 
-## Run
+## Use case
+
+MCU stories often cross from a film into a series, and the scenes that explain a connection can spoil a title or episode a fan has yet to watch. MCU atlas connects titles, events, and characters to their sources and uses watch progress to show either a safe route or the titles and episodes needed to unlock one.
+
+## How it uses Relate
+
+- **Mode** — In memory for the interactive graph explorer and Find a path. The TypeScript worker opens these graphs with `new RelateDb()` in Relate WASM.
+- **Why this mode** — The public catalog loads into the browser, so interactive Cypher queries run locally without a database server or an API key. The graph explorer and path finder can each run independently of the durable watch store.
+- **What the graph models** — Films, series, episodes, characters, story events, arcs, viewer watch progress, and sources that support story links.
+
+Astro sends static HTML first. A dedicated Web Worker starts **@relate/relate-wasm 1.5.0** after the page can paint. Relate executes parameterized Cypher to find up to three available paths of up to seven connections, preferring shorter paths and direct story links on ties across events, titles, and characters. If the spoiler shield blocks every available route, a second query ranks those paths by the number of distinct unwatched titles or episodes needed to unlock them. Only the winning watch units leave the worker. Curated watch paths are also traversed in Cypher, using the watched state to pick the next released title and the graph to find shared crossover titles.
+
+Watch progress uses a separate browser-local Relate store at `opfs://continuity`. Find a path loads only the nodes and relationships that its route queries traverse. D3 lays out the catalog at build time and traces shared titles on the crossover map. Cytoscape.js renders the full catalog and a focused view with separate rings for one and two hops. Closing the focused view restores the map position. Episodes are graph nodes and spoiler gates can use an episode instead of the whole season. A version 3 migration preserves completed seasons by marking their episodes watched. Browser-local watch preferences reconcile changes from a second tab if OPFS is locked. Catalog updates replace changed relationships and remove retired nodes while preserving watch history on stable title IDs.
+
+## Setup and run
 
 Use Node.js 24 and npm.
 
@@ -15,7 +29,7 @@ npm run dev
 
 For the production build, run `npm run build` and `npm run preview`. Deploy `dist/` to a static HTTPS host. OPFS is also available on localhost.
 
-## Try it
+### Try it
 
 Use the **?** button next to homepage search for a short walkthrough of the atlas.
 
@@ -24,15 +38,9 @@ Use the **?** button next to homepage search for a short walkthrough of the atla
 3. Open **Watchlist**, expand a supported season, and mark individual episodes or the season. In **Timeline**, open **View watch order**, select the Loki arc, and mark **The Avengers** watched. The recommendation advances to **Avengers: Endgame**. Reload to check persistence and use the info icon to see the recommendation rationale.
 4. Open **Graph** and search for **Avengers: Doomsday**. Switch between **Direct links** and **Two hops**, follow a connection, then use **Previous node** or **Full map** to go back. **Details** opens the relevant facts and source links. Open **View Cypher** on a path or timeline to see the query behind the result.
 
-## How Relate is used
+## Where the data lives
 
-Astro sends static HTML first. A dedicated Web Worker starts **@relate/relate-wasm 1.5.0** after the page can paint. Relate executes parameterized Cypher to find up to three available paths of up to seven connections, preferring shorter paths and direct story links on ties across events, titles, and characters. If the spoiler shield blocks every available route, a second query ranks those paths by the number of distinct unwatched titles or episodes needed to unlock them. Only the winning watch units leave the worker. Curated watch paths are also traversed in Cypher, using the watched state to pick the next released title and the graph to find shared crossover titles.
-
-The [published fixture](https://sasivarnan.github.io/mcu-atlas/catalog.rl) is also available for direct download. The live browser store is `opfs://continuity`. The graph browser loads an in-memory copy of the public catalog. Find a path loads only the nodes and relationships that its route queries traverse, so both features can run without waiting for a lock on the watch store. D3 lays out the catalog at build time and traces shared titles on the crossover map. Cytoscape.js renders the full catalog and a focused view with separate rings for one and two hops. Closing the focused view restores the map position. Episodes are graph nodes and spoiler gates can use an episode instead of the whole season. A version 3 migration preserves completed seasons by marking their episodes watched. Browser-local watch preferences reconcile changes from a second tab if OPFS is locked. Catalog updates replace changed relationships and remove retired nodes while preserving watch history on stable title IDs.
-
-### Persistent fixture
-
-[examples/mcu-atlas.rl](examples/mcu-atlas.rl) is a public-catalog snapshot built from the same seed statements as the browser. It contains no watch history. Inspect it directly with the Relate CLI if installed.
+[examples/mcu-atlas.rl](examples/mcu-atlas.rl) is an inspectable single-file Relate snapshot built from the same public catalog as the browser. It is also [available from the live site](https://sasivarnan.github.io/mcu-atlas/catalog.rl). It contains no watch history. Inspect it directly with the Relate CLI if installed.
 
 ```sh
 relate --database examples/mcu-atlas.rl --read-only "MATCH (event:Event)-[:SUPPORTED_BY]->(source:Source) RETURN event.name, source.label ORDER BY event.name"
@@ -40,7 +48,7 @@ relate --database examples/mcu-atlas.rl --read-only "MATCH (event:Event)-[:SUPPO
 
 Regenerate to a new path with `npm run graph:seed -- /path/to/mcu-atlas.rl`.
 
-### Verify
+## Verify
 
 ```sh
 npm run verify
